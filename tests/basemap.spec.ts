@@ -97,3 +97,16 @@ test('explains location denial and keeps the map available', async ({ page }) =>
   await expect(page.getByText('Location access is blocked.', { exact: false })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Operation: Caffeine', exact: true })).toBeVisible()
 })
+
+test('the crosshair retries the real map after the initial tile outage', async ({ page, context }) => {
+  await page.route(tileJSON, (route) => route.fulfill({ status: 503, body: 'Unavailable' }))
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({ latitude: 55.7558, longitude: 37.6173, accuracy: 50 })
+  await page.goto('./')
+  await expect(page.locator('.map-frame')).toHaveAttribute('data-map', 'demo')
+  await page.unroute(tileJSON)
+  await mockTiles(page)
+  await page.getByRole('button', { name: 'My location' }).click()
+  await expect(page.locator('.map-frame')).toHaveAttribute('data-map', 'real')
+  await expect(page.getByRole('img', { name: 'Your location' })).toBeVisible()
+})

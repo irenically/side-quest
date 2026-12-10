@@ -278,4 +278,12 @@ export const russian: Readonly<Record<string, string>> = {
     'Доступ к геолокации заблокирован. Разреши его в настройках браузера и попробуй снова.',
   'Could not get your location. Try again.': 'Не удалось определить местоположение. Попробуй ещё раз.',
   'Center on Miami': 'Вернуться в Майами',
+  'Connect to the internet to show your location on the real map.':
+    'Для показа твоей позиции на реальной карте нужен интернет.',
+  'Location timed out. Check that location services are on, then try again.':
+    'Не удалось вовремя определить позицию. Проверь, включена ли геолокация на устройстве, и попробуй снова.',
+  'Could not get your location. Check that location services are on, then try again.':
+    'Не удалось определить позицию. Проверь, включена ли геолокация на устройстве, и попробуй снова.',
+  'Your location is available, but the real map could not load. Tap the crosshair to retry.':
+    'Позиция определена, но реальная карта не загрузилась. Нажми на прицел ещё раз.',
 }
