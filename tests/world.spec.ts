@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2027-01-06T12:00:00'))
-  await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Vice District' })).toBeVisible()
+  await page.goto('./')
+  await expect(page.getByRole('heading', { name: /^(World map|Vice District)$/i })).toBeVisible()
 })
 
 test('mobile map, mission pin and cinematic completion', async ({ page }) => {

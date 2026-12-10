@@ -70,6 +70,7 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
   const [error, setError] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [position, setPosition] = useState<[number, number]>()
+  const [nearby, setNearby] = useState(false)
   const [locating, setLocating] = useState(false)
   const [locationError, setLocationError] = useState('')
 
@@ -291,6 +292,23 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
       marker.remove()
     }
   }, [loaded, position, real, t])
+  useEffect(() => {
+    const world = map.current
+    if (!loaded || !real || !world || !position) {
+      setNearby(false)
+      return
+    }
+    const playerPosition = maplibre.LngLat.convert(position)
+    const updateNearby = () => {
+      setNearby(world.getZoom() >= 12 && world.getCenter().distanceTo(playerPosition) < 3000)
+    }
+    updateNearby()
+    world.on('moveend', updateNearby)
+    return () => {
+      world.off('moveend', updateNearby)
+    }
+  }, [loaded, position, real])
+
   return (
     <div
       data-map={real ? 'real' : 'demo'}
@@ -303,14 +321,24 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
       <div className="world-heading">
         <div className="eyebrow">
           <span />
-          {' ' + t('LIVE WORLD') + ' '}
-          <i />
-          {' ' + t('MIAMI, FL')}
+          {real ? t('LIVE WORLD') : t('DEMO WORLD')}
+          {!real && (
+            <>
+              <i />
+              {t('MIAMI, FL')}
+            </>
+          )}
         </div>
-        <h1>
-          {t('VICE')}
-          <span>{(locale === 'ru' ? '' : ' ') + t('DISTRICT')}</span>
-        </h1>
+        {real ? (
+          <h1>
+            <span>{t(nearby ? 'YOUR AREA' : 'WORLD MAP')}</span>
+          </h1>
+        ) : (
+          <h1>
+            {t('VICE')}
+            <span>{(locale === 'ru' ? '' : ' ') + t('DISTRICT')}</span>
+          </h1>
+        )}
         <p>{t('Every street has a story.')}</p>
         <button
           type="button"

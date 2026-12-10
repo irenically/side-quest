@@ -286,4 +286,7 @@ export const russian: Readonly<Record<string, string>> = {
     'Не удалось определить позицию. Проверь, включена ли геолокация на устройстве, и попробуй снова.',
   'Your location is available, but the real map could not load. Tap the crosshair to retry.':
     'Позиция определена, но реальная карта не загрузилась. Нажми на прицел ещё раз.',
+  'DEMO WORLD': 'ДЕМО-МИР',
+  'YOUR AREA': 'ТВОЙ РАЙОН',
+  'WORLD MAP': 'КАРТА МИРА',
 }

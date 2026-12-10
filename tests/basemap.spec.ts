@@ -26,9 +26,12 @@ test('switches the styled online map to the demo while preserving pins and prefe
   await expect(pin).toBeVisible()
   await expect(page.locator('.map-frame')).toHaveAttribute('data-map', 'real')
   await expect(page.getByText('OpenFreeMap · OpenStreetMap')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'World map' })).toBeVisible()
+  await expect(page.locator('.world-heading')).not.toContainText('MIAMI, FL')
   await page.getByRole('button', { name: 'Show demo map' }).click()
   await expect(pin).toBeVisible()
   await expect(page.locator('.map-frame')).toHaveAttribute('data-map', 'demo')
+  await expect(page.locator('.world-heading')).toContainText('MIAMI, FL')
   await page.reload()
   await expect(page.locator('.map-frame')).toHaveAttribute('data-map', 'demo')
   await expect(pin).toBeVisible()
@@ -67,6 +70,8 @@ test('locates the player only on request, centers the real map, and leaves coord
   await locate.click()
   await expect(page.locator('html')).toHaveAttribute('data-location-requested', 'yes')
   await expect(marker).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your area' })).toBeVisible()
+  await expect(page.locator('.world-heading')).not.toContainText('MIAMI')
   await expect
     .poll(async () => {
       const dot = await marker.boundingBox()
@@ -82,6 +87,7 @@ test('locates the player only on request, centers the real map, and leaves coord
   expect(stored).not.toContain('48.85366')
   expect(stored).not.toContain('2.34952')
   await page.getByRole('button', { name: 'Center on Miami' }).click()
+  await expect(page.getByRole('heading', { name: 'World map' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Operation: Caffeine', exact: true })).toBeVisible()
 })
 
