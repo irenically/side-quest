@@ -270,4 +270,12 @@ export const russian: Readonly<Record<string, string>> = {
   'Offline map': 'Офлайн-карта',
   'Show real map': 'Включить реальную карту',
   'Show demo map': 'Включить демо-карту',
+  'My location': 'Моё местоположение',
+  'Your location': 'Твоё местоположение',
+  'Finding your location…': 'Определяем местоположение…',
+  'Location is unavailable in this browser.': 'В этом браузере геолокация недоступна.',
+  'Location access is blocked. Allow it in your browser settings and try again.':
+    'Доступ к геолокации заблокирован. Разреши его в настройках браузера и попробуй снова.',
+  'Could not get your location. Try again.': 'Не удалось определить местоположение. Попробуй ещё раз.',
+  'Center on Miami': 'Вернуться в Майами',
 }

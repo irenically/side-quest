@@ -16,6 +16,7 @@ import {
   Plus,
   Minus,
   Layers2,
+  MapPin,
 } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -68,6 +69,45 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const [position, setPosition] = useState<[number, number]>()
+  const [locating, setLocating] = useState(false)
+  const [locationError, setLocationError] = useState('')
+
+  const locate = () => {
+    const world = map.current
+    if (!real || !world || !loaded || locating) return
+    if (!navigator.geolocation) {
+      setLocationError('Location is unavailable in this browser.')
+      return
+    }
+    setLocationError('')
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocating(false)
+        if (map.current !== world) return
+        const point: [number, number] = [coords.longitude, coords.latitude]
+        setPosition(point)
+        if (reduce) world.jumpTo({ center: point, zoom: 15 })
+        else world.flyTo({ center: point, zoom: 15, duration: 650 })
+      },
+      (failure) => {
+        setLocating(false)
+        if (map.current !== world) return
+        setLocationError(
+          failure.code === 1
+            ? 'Location access is blocked. Allow it in your browser settings and try again.'
+            : 'Could not get your location. Try again.',
+        )
+      },
+      { enableHighAccuracy: false, maximumAge: 0, timeout: 10000 },
+    )
+  }
+
+  const centerOnMiami = () => {
+    setLocationError('')
+    map.current?.flyTo({ center, zoom: defaultZoom(), duration: reduce ? 0 : 500 })
+  }
   useEffect(() => {
     const sync = () => {
       setOnline(navigator.onLine)
@@ -198,10 +238,12 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
       )
     }
     add(home, t('Home Base'), '#ffbd72', <House size={17} />, onHome, 'home-pin')
-    const p = document.createElement('span')
-    p.className = 'player-dot'
-    p.title = t('Demo player position')
-    marker([-80.211, 25.765], p)
+    if (!real) {
+      const p = document.createElement('span')
+      p.className = 'player-dot'
+      p.title = t('Demo player position')
+      marker([-80.211, 25.765], p)
+    }
     return () => {
       all.forEach(({ marker, root }) => {
         marker.remove()
@@ -209,6 +251,19 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
       })
     }
   }, [loaded, missions, now, selected, onSelect, onHome, picking, real, t])
+  useEffect(() => {
+    const world = map.current
+    if (!loaded || !real || !world || !position) return
+    const dot = document.createElement('span')
+    dot.className = 'player-dot real-position'
+    dot.setAttribute('role', 'img')
+    dot.setAttribute('aria-label', t('Your location'))
+    dot.title = t('Your location')
+    const marker = new maplibre.Marker({ element: dot }).setLngLat(position).addTo(world)
+    return () => {
+      marker.remove()
+    }
+  }, [loaded, position, real, t])
   return (
     <div
       data-map={real ? 'real' : 'demo'}
@@ -242,6 +297,11 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
           {t(real ? 'Real map' : tileError || !online ? 'Offline map' : 'Demo map')}
         </button>
       </div>
+      {real && (locating || locationError) && (
+        <div className="map-location-message" role="status">
+          {t(locating ? 'Finding your location…' : locationError)}
+        </div>
+      )}
       <div className="map-tools">
         <button
           title={t('Reset map bearing')}
@@ -258,18 +318,24 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
             <Minus size={18} />
           </button>
         </div>
+        {real && (
+          <button
+            type="button"
+            aria-label={t('My location')}
+            title={t('My location')}
+            disabled={!loaded || locating}
+            onClick={locate}
+          >
+            <Crosshair size={18} />
+          </button>
+        )}
         <button
-          aria-label={t('Center world')}
-          onClick={() =>
-            map.current?.flyTo({
-              center,
-              zoom: defaultZoom(),
-              essential: false,
-              duration: reduce ? 0 : 500,
-            })
-          }
+          type="button"
+          aria-label={t(real ? 'Center on Miami' : 'Center world')}
+          title={t(real ? 'Center on Miami' : 'Center world')}
+          onClick={centerOnMiami}
         >
-          <Crosshair size={18} />
+          {real ? <MapPin size={18} /> : <Crosshair size={18} />}
         </button>
         <button
           aria-label={t(expanded ? 'Exit expanded map' : 'Expand map')}
