@@ -1,0 +1,20 @@
+# Architecture and scope
+
+The primary application route is the world map. The demo’s geometry is original procedural cartography. Its coordinates anchor the fictional viewport near Miami for convenient camera math. Pins and the player dot represent fictional data. No location permission is requested. `VITE_MAP_STYLE_URL` can substitute a licensed MapLibre style for development, whose source attribution should be included in the style.
+
+Browser storage is the local authority for the demo. TanStack Query exposes the current snapshot, and storage events refresh other tabs. Game rules are independent of React. Completion is idempotent by mission and player in a local world. A mobile sheet and reduced-motion-aware feedback keep the map context intact. The service worker caches only same-origin shell assets.
+
+## Database migration
+
+- Auth users own profiles. A many-to-many membership table supports independent crews with equal member capabilities. Invitations are single-use tokens redeemed in a transaction. Multiple pets and fixed places belong to a crew.
+- Templates and mission occurrences are separate. Participant, objective, completion, and XP tables use foreign keys and uniqueness constraints. Mission reward values are bounded. Private mission reads are restricted to the owner.
+- Database entry points are narrow authenticated RPCs. Privileged implementations live in a private schema with a fixed search path and explicit authorization checks. The completion RPC locks the occurrence row before checking state, applying contributions, and inserting rewards in one transaction.
+- Migration adds the mission, notification, and XP tables to the Realtime publication. A connected client still needs to subscribe and refresh its crew-scoped data.
+
+## Deferred integration
+
+The playable deliverable is the local prototype. The migration provides the foundation for live crews. Its follow-on integration includes account onboarding and the authenticated repository, recurring occurrence generation via a durable scheduler, notification delivery and Web Push, and Supabase Realtime subscriptions. Production-only data paths should be validated against a full Supabase stack before connecting real accounts.
+
+The current demo offers Anywhere, Home Base, map pins and reusable saved locations. Attachments and memories, procedural random events, live routes and clustering, and configurable mission chains are future work. The default seeded mystery mission is optional and can be hidden in settings.
+
+With Supabase Cron enabled on a development project, a trusted database operator can schedule `select private.enqueue_releases()` every minute. The job adds each eligible release to its recipient’s durable in-app queue once. Quiet-hour delivery and Web Push need a separate delivery worker. The embedded PostgreSQL test exercises the migration, isolation, invite redemption, scheduled queue idempotency, and XP RPCs. It does not exercise the Supabase gateway, Realtime transport, or multi-connection concurrency.

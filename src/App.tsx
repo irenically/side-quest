@@ -1,0 +1,1255 @@
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import {
+  ArrowDownUp,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Bell,
+  ChevronDown,
+  ChevronRight,
+  CircleCheck,
+  Clock3,
+  Crosshair,
+  House,
+  List,
+  LockKeyhole,
+  Map,
+  MapPin,
+  Plus,
+  Settings2,
+  Sparkles,
+  Target,
+  Trophy,
+  Users,
+  X,
+  Zap,
+} from 'lucide-react'
+import { WorldMap, CategoryIcon } from './WorldMap'
+import {
+  addMission,
+  achievements,
+  achievementCount,
+  canNotify,
+  categories,
+  petTitle,
+  levelFor,
+  materialize,
+  nowFor,
+  operate,
+  players,
+  status,
+  total,
+  visible,
+  type Action,
+  type Game,
+  type Mission,
+  type Category,
+} from './game'
+import { useWorld } from './storage'
+import { MissionForm, type Draft } from './MissionForm'
+
+const stamp = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+const dateLabel = (d: string) =>
+  new Date(d).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const tint = (category: Category) => ({ '--accent': categories[category].color }) as CSSProperties
+const loc = (m: Mission) =>
+  m.place === 'map' ? m.location || 'Pinned location' : m.place === 'home' ? 'Home Base' : 'Anywhere'
+const terminal = ['completed', 'expired', 'declined', 'cancelled', 'archived']
+const nav = [
+  { path: '/', label: 'World', icon: Map },
+  { path: '/missions', label: 'Missions', icon: List },
+  { path: '/new', label: 'New Mission', icon: Plus },
+  { path: '/crew', label: 'Crew', icon: Users },
+  { path: '/reputation', label: 'Reputation', icon: Trophy },
+]
+const emptyDraft = {
+  title: '',
+  description: '',
+  category: 'self',
+  assignee: 'me',
+  xp: 50,
+  place: 'anywhere',
+} as const
+function sound(success: boolean) {
+  try {
+    const ctx = new AudioContext()
+    const start = ctx.currentTime
+    const notes = success ? [261.63, 392, 523.25] : [330, 440]
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator(),
+        gain = ctx.createGain(),
+        t = start + i * 0.09
+      osc.type = 'sine'
+      osc.frequency.value = freq
+      gain.gain.setValueAtTime(0.001, t)
+      gain.gain.exponentialRampToValueAtTime(0.13, t + 0.025)
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.3)
+    })
+    window.setTimeout(() => void ctx.close(), 750)
+  } catch {
+    /* audio is optional */
+  }
+}
+function Avatar({ id }: { id: string }) {
+  return (
+    <span className={'avatar avatar-' + id} aria-hidden="true">
+      {id === 'boss' ? '🐈‍⬛' : players.find((p) => p.id === id)?.initial}
+    </span>
+  )
+}
+function MissionCard({ m, now, onClick }: { m: Mission; now: Date; onClick: () => void }) {
+  const state = status(m, now)
+  return (
+    <button className="mission-card" style={tint(m.category)} onClick={onClick}>
+      <span className="mission-icon">
+        <CategoryIcon category={m.category} />
+      </span>
+      <span className="mission-info">
+        <span className="mission-type">
+          {state === 'incoming'
+            ? 'INCOMING SIDE QUEST'
+            : state === 'active'
+              ? 'IN PROGRESS'
+              : m.kind === 'pet'
+                ? 'PET TRANSMISSION'
+                : m.kind === 'daily'
+                  ? 'DAILY MISSION'
+                  : m.kind === 'coop'
+                    ? 'CO-OP MISSION'
+                    : state === 'upcoming'
+                      ? 'UPCOMING MISSION'
+                      : categories[m.category].label}
+        </span>
+        <strong>{m.title}</strong>
+        <small>
+          <MapPin size={12} />
+          {loc(m)}
+        </small>
+      </span>
+      <span className="card-end">
+        <b>+{m.xp} XP</b>
+        <ChevronRight size={15} />
+      </span>
+    </button>
+  )
+}
+function Modal({
+  children,
+  title,
+  onClose,
+  extra = '',
+}: {
+  children: ReactNode
+  title: string
+  onClose: () => void
+  extra?: string
+}) {
+  const reduced = useReducedMotion()
+  const dialog = useRef<HTMLElement>(null)
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const previous = document.activeElement
+    const focusable = () =>
+      Array.from(
+        dialog.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary',
+        ) || [],
+      )
+    focusable()[0]?.focus()
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close.current()
+      if (event.key !== 'Tab') return
+      const elements = focusable(),
+        first = elements[0],
+        last = elements.at(-1)
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last?.focus()
+      }
+      if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first?.focus()
+      }
+    }
+    window.addEventListener('keydown', keyboard)
+    return () => {
+      window.removeEventListener('keydown', keyboard)
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus()
+    }
+  }, [])
+  return (
+    <motion.div
+      className={'scrim ' + extra}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+    >
+      <motion.section
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="dialog"
+        initial={reduced ? false : { y: 22, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button className="close icon-button" aria-label="Close" onClick={onClose}>
+          <X size={20} />
+        </button>
+        {children}
+      </motion.section>
+    </motion.div>
+  )
+}
+export function App() {
+  const { game, update, refresh } = useWorld()
+  const [tick, setTick] = useState(Date.now())
+  const now = game.clock ? new Date(game.clock) : new Date(tick)
+  const navigate = useNavigate()
+  const url = useLocation()
+  const [selected, setSelected] = useState<string>()
+  const [panel, setPanel] = useState<'settings' | 'home' | 'inbox' | 'contacts'>()
+  const [contact, setContact] = useState('boss')
+  const [feed, setFeed] = useState<'available' | 'upcoming'>('available')
+  const [tab, setTab] = useState('Available')
+  const [filter, setFilter] = useState('all')
+  const [placeFilter, setPlaceFilter] = useState('all')
+  const [repeatFilter, setRepeatFilter] = useState(false)
+  const [draft, setDraft] = useState<Partial<Draft>>(emptyDraft)
+  const [picking, setPicking] = useState(false)
+  const [camera, setCamera] = useState<[number, number]>()
+  const [celebrate, setCelebrate] = useState<{ m: Mission; xp: number; level: boolean; unlock: string[] }>()
+  const [toast, setToast] = useState('')
+  const [online, setOnline] = useState(navigator.onLine)
+  const [announcement, setAnnouncement] = useState<string>()
+  const reduced = useReducedMotion()
+  const player = players.find((p) => p.id === game.player)!
+  const other = players.find((p) => p.id !== game.player)!
+  const contactXP = game.awards
+    .filter((a) => a.player === player.id && a.contact === contact)
+    .reduce((n, a) => n + a.xp, 0)
+  const xp = total(game),
+    level = levelFor(xp)
+  const missions = game.missions.filter(
+    (m) =>
+      visible(m, player.id) &&
+      (!m.after ||
+        game.missions.some(
+          (p) => p.id === m.after && p.done?.length && ['completed', 'archived'].includes(p.state),
+        )),
+  )
+  const stateOf = (m: Mission) => status(m, now)
+  const canSeeFeed = (m: Mission) =>
+    m.assigned.includes(player.id) && (!game.settings.paused || m.category === 'pet')
+  const available = missions.filter(
+    (m) =>
+      canSeeFeed(m) &&
+      (m.kind !== 'event' || game.settings.random) &&
+      ['available', 'incoming', 'active'].includes(stateOf(m)),
+  )
+  const upcoming = missions.filter((m) => canSeeFeed(m) && stateOf(m) === 'upcoming')
+  const incoming = available.filter((m) => stateOf(m) === 'incoming')
+  const tracked = available.find((m) => m.id === game.tracking[player.id])
+  const mission = missions.find((m) => m.id === selected)
+  const waiting = missions.find((m) => m.id === announcement)
+  const world = url.pathname === '/' || picking
+  const localTime = stamp(now)
+  useEffect(() => {
+    const id = window.setInterval(() => setTick(Date.now()), 15000)
+    const network = () => setOnline(navigator.onLine)
+    window.addEventListener('online', network)
+    window.addEventListener('offline', network)
+    window.addEventListener('storage', refresh)
+    return () => {
+      clearInterval(id)
+      window.removeEventListener('online', network)
+      window.removeEventListener('offline', network)
+      window.removeEventListener('storage', refresh)
+    }
+  }, [refresh])
+  useEffect(() => {
+    const next = materialize(game, nowFor(game))
+    if (next !== game) update((g) => materialize(g, nowFor(g)))
+  })
+  useEffect(() => {
+    if (!canNotify(game, localTime) || panel || selected || celebrate || announcement) return
+    const next = available.find(
+      (m) => m.notify && stateOf(m) !== 'active' && !(game.dismissed[player.id] || []).includes(m.id),
+    )
+    if (next) {
+      setAnnouncement(next.id)
+      if (game.settings.sound) sound(false)
+      if (game.settings.vibration) navigator.vibrate?.(45)
+    }
+  })
+  useEffect(() => {
+    if (!toast) return
+    const id = setTimeout(() => setToast(''), 2500)
+    return () => clearTimeout(id)
+  }, [toast])
+  const dismiss = (id: string) => {
+    setAnnouncement(undefined)
+    update((g) => ({
+      ...g,
+      dismissed: { ...g.dismissed, [g.player]: [...(g.dismissed[g.player] || []), id] },
+    }))
+  }
+  const open = (m: Mission) => {
+    setPanel(undefined)
+    setSelected(m.id)
+  }
+  const action = (m: Mission, act: Action) => {
+    const updated = update((g) => operate(g, m.id, act))
+    const gained = total(updated) - xp
+    if (act === 'complete' && gained > 0) {
+      const unlock = achievements
+        .filter((a) => achievementCount(game, a) < a.goal && achievementCount(updated, a) >= a.goal)
+        .map((a) => a.title)
+      setSelected(undefined)
+      setAnnouncement(undefined)
+      if (
+        game.settings.intensity === 'low' ||
+        (m.kind === 'daily' && levelFor(total(updated)) === level && !unlock.length)
+      )
+        setToast('Mission passed  ·  +' + gained + ' XP')
+      else setCelebrate({ m, xp: gained, level: levelFor(total(updated)) > level, unlock })
+      if (game.settings.sound) sound(true)
+      if (game.settings.vibration) navigator.vibrate?.([35, 45, 65])
+    } else if (act === 'complete' && updated.missions.find((x) => x.id === m.id)?.done?.includes(player.id)) {
+      setSelected(undefined)
+      setToast('Contribution recorded. Waiting for your crew.')
+    } else if (act === 'track') {
+      setToast('Objective tracked')
+      setSelected(undefined)
+    } else if (act === 'accept') {
+      setToast('Mission accepted')
+    } else if (act === 'decline' || act === 'cancel' || act === 'archive') {
+      setSelected(undefined)
+      setToast(
+        act === 'decline' ? 'Request declined' : act === 'archive' ? 'Mission archived' : 'Mission cancelled',
+      )
+    }
+  }
+  const create = (data: Draft) => {
+    const request = data.assignee === 'partner'
+    const scheduled = (s?: string) => (s ? new Date(s).toISOString() : undefined)
+    const id = crypto.randomUUID()
+    const m: Mission = {
+      id,
+      title: data.title.trim(),
+      description: data.description.trim(),
+      category: data.category,
+      xp: data.xp,
+      owner: player.id,
+      assigned: request ? [other.id] : data.assignee === 'crew' ? [player.id, other.id] : [player.id],
+      place: data.place,
+      point: data.place === 'map' ? data.point : undefined,
+      location: data.location || undefined,
+      state: request ? 'incoming' : 'available',
+      release: scheduled(data.release),
+      deadline: scheduled(data.deadline),
+      preferred: scheduled(data.preferred),
+      recurrence: data.recurrence || undefined,
+      reset: data.reset || undefined,
+      timezone: data.timezone || undefined,
+      weekdays: data.weekdays,
+      endTime: data.endTime || undefined,
+      private: data.private && data.assignee === 'me',
+      rule: data.assignee === 'crew' ? (data.shared ? 'shared' : 'all') : undefined,
+      objectives: data.objectives
+        ?.split('\n')
+        .map((title) => title.trim())
+        .filter(Boolean)
+        .map((title) => ({ title, checked: false })),
+      sequential: data.sequential,
+      notify: data.notify || request,
+      contact: data.category === 'pet' ? 'boss' : request ? player.id : undefined,
+      kind: request
+        ? 'request'
+        : data.assignee === 'crew'
+          ? 'coop'
+          : data.category === 'pet'
+            ? 'pet'
+            : data.recurrence === 'daily'
+              ? 'daily'
+              : 'personal',
+    }
+    update((g) => {
+      const favorite =
+        data.saveLocation && m.point && m.location
+          ? { id: crypto.randomUUID(), name: m.location, point: m.point }
+          : undefined
+      return addMission(favorite ? { ...g, favorites: [...(g.favorites || []), favorite] } : g, m, now)
+    })
+    setDraft(emptyDraft)
+    navigate('/')
+    setToast(request ? 'Side quest sent' : 'Mission added to the world')
+  }
+  const journal = missions.filter((m) => {
+    const s = stateOf(m)
+    const valid =
+      tab === 'Sent'
+        ? m.owner === player.id && !m.assigned.includes(player.id)
+        : tab === 'Available'
+          ? s === 'available' && m.assigned.includes(player.id)
+          : tab === 'Archived'
+            ? ['archived', 'expired', 'declined', 'cancelled'].includes(s)
+            : s === tab.toLowerCase() && (tab !== 'Incoming' || m.assigned.includes(player.id))
+    return (
+      valid &&
+      (filter === 'all' || m.category === filter) &&
+      (placeFilter === 'all' || m.place === placeFilter) &&
+      (!repeatFilter || m.recurrence)
+    )
+  })
+  const clockShift = (minutes: number) =>
+    update((g) => {
+      const clock = new Date(+nowFor(g) + minutes * 60000).toISOString()
+      return materialize({ ...g, clock }, new Date(clock))
+    })
+  const pref = <K extends keyof Game['settings']>(key: K, value: Game['settings'][K]) =>
+    update((g) => ({ ...g, settings: { ...g.settings, [key]: value } }))
+  const switchPlayer = () => {
+    setSelected(undefined)
+    setAnnouncement(undefined)
+    setPanel(undefined)
+    update((g) => ({ ...g, player: other.id }))
+    setToast('Now playing as ' + other.name)
+  }
+  const daytime = now.getHours()
+  return (
+    <div
+      className={
+        'shell ' +
+        (daytime < 5 || daytime >= 21
+          ? 'night'
+          : daytime < 11
+            ? 'morning'
+            : daytime < 17
+              ? 'afternoon'
+              : 'evening')
+      }
+    >
+      <header className="topbar">
+        <NavLink to="/" className="brand" onClick={() => setPicking(false)}>
+          <span className="brand-mark">
+            <Zap size={21} fill="currentColor" />
+          </span>
+          <span>
+            <strong>
+              SIDE <i>QUEST</i>
+            </strong>
+            <small>LIFE IS BETTER IN CO-OP.</small>
+          </span>
+        </NavLink>
+        <div className="world-status">
+          <span className="online-dot" />
+          {online ? 'WORLD ONLINE' : 'OFFLINE MODE'}
+          <i /> <Clock3 size={14} />
+          <button onClick={() => setPanel('settings')} title="Open demo clock">
+            {localTime}
+          </button>
+        </div>
+        <div className="top-actions">
+          <button
+            className="icon-button notification"
+            aria-label="Incoming missions"
+            onClick={() => setPanel('inbox')}
+          >
+            <Bell size={19} />
+            {incoming.length > 0 && <b />}
+          </button>
+          <button
+            className="icon-button settings-button"
+            aria-label="Settings"
+            onClick={() => setPanel('settings')}
+          >
+            <Settings2 size={18} />
+          </button>
+          <button
+            className="profile"
+            onClick={() => setPanel('settings')}
+            aria-label="Player settings and switch player"
+          >
+            <Avatar id={player.id} />
+            <span className="profile-name">
+              <strong>{player.name}</strong>
+              <small>
+                LEVEL {String(level).padStart(2, '0')}{' '}
+                <span className="xp-track">
+                  <i style={{ width: (xp % 250) / 2.5 + '%' }} />
+                </span>
+              </small>
+            </span>
+            <ChevronDown size={14} />
+          </button>
+        </div>
+      </header>
+      {world ? (
+        <main className="world">
+          <div className="world-body">
+            <WorldMap
+              missions={missions.filter(
+                (m) =>
+                  (!game.settings.paused || m.category === 'pet') &&
+                  (m.kind !== 'event' || game.settings.random),
+              )}
+              now={now}
+              camera={camera}
+              selected={selected}
+              onSelect={open}
+              onHome={() => setPanel('home')}
+              picking={picking}
+              onPick={(point) => {
+                setDraft({ ...draft, place: 'map', point })
+                setPicking(false)
+                navigate('/new')
+              }}
+            />
+            {!picking && tracked && (
+              <button className="tracked" style={tint(tracked.category)} onClick={() => open(tracked)}>
+                <span className="tracked-icon">
+                  <Target size={22} />
+                </span>
+                <span>
+                  <small>TRACKED OBJECTIVE</small>
+                  <strong>{tracked.title}</strong>
+                  <i>
+                    {tracked.objectives?.find((o) => !o.checked)?.title || tracked.description.split('.')[0]}
+                  </i>
+                </span>
+                <ArrowUpRight size={17} />
+              </button>
+            )}
+            {picking && (
+              <button className="button pick-back" onClick={() => setPicking(false)}>
+                <ArrowLeft size={15} /> Back to mission
+              </button>
+            )}
+          </div>
+          {!picking && (
+            <aside className="feed">
+              <div className="feed-header">
+                <span className="eyebrow">
+                  <i /> THE DISTRICT
+                </span>
+                <div>
+                  <h2>MISSION FEED</h2>
+                  <span className="feed-signal">
+                    <i />
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </div>
+                <p>Find your next move.</p>
+              </div>
+              <div className="feed-tabs">
+                <button
+                  className={feed === 'available' ? 'current' : ''}
+                  onClick={() => setFeed('available')}
+                >
+                  Available <b>{available.length}</b>
+                </button>
+                <button className={feed === 'upcoming' ? 'current' : ''} onClick={() => setFeed('upcoming')}>
+                  Upcoming <b>{upcoming.length}</b>
+                </button>
+              </div>
+              <div className="feed-list">
+                {(feed === 'available' ? available : upcoming).slice(0, 5).map((m) => (
+                  <MissionCard key={m.id} m={m} now={now} onClick={() => open(m)} />
+                ))}
+                {!(feed === 'available' ? available : upcoming).length && (
+                  <p className="empty">Quiet in the district for now.</p>
+                )}
+              </div>
+              <div className="feed-bottom">
+                <button className="home-link" onClick={() => setPanel('home')}>
+                  <span>
+                    <House size={17} />
+                  </span>
+                  <span>
+                    <strong>HOME BASE</strong>
+                    <small>Your crew’s corner of the world</small>
+                  </span>
+                  <ChevronRight size={17} />
+                </button>
+                <NavLink to="/missions" className="journal-link">
+                  OPEN MISSION JOURNAL <ArrowRight size={15} />
+                </NavLink>
+              </div>
+            </aside>
+          )}
+        </main>
+      ) : (
+        <main className="page">
+          {url.pathname === '/missions' && (
+            <>
+              <div className="page-head">
+                <div className="eyebrow">
+                  <i /> FIELD LOG
+                </div>
+                <h1>
+                  MISSION <em>JOURNAL</em>
+                </h1>
+                <p>Choose what feels right today.</p>
+              </div>
+              <div className="page-tabs">
+                {['Available', 'Active', 'Incoming', 'Upcoming', 'Sent', 'Completed', 'Archived'].map((s) => (
+                  <button className={tab === s ? 'current' : ''} key={s} onClick={() => setTab(s)}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+              <div className="filters">
+                <select
+                  aria-label="Category filter"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                >
+                  <option value="all">All categories</option>
+                  {Object.entries(categories).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Location filter"
+                  value={placeFilter}
+                  onChange={(e) => setPlaceFilter(e.target.value)}
+                >
+                  <option value="all">All locations</option>
+                  <option value="anywhere">Anywhere</option>
+                  <option value="home">Home Base</option>
+                  <option value="map">On the map</option>
+                </select>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={repeatFilter}
+                    onChange={(e) => setRepeatFilter(e.target.checked)}
+                  />{' '}
+                  Recurring only
+                </label>
+              </div>
+              <div className="page-grid">
+                {journal.map((m) => (
+                  <MissionCard key={m.id} m={m} now={now} onClick={() => open(m)} />
+                ))}
+              </div>
+              {!journal.length && <p className="empty">Nothing on this frequency right now.</p>}
+            </>
+          )}
+          {url.pathname === '/new' && (
+            <>
+              <div className="page-head">
+                <div className="eyebrow">
+                  <i /> MISSION CONTROL
+                </div>
+                <h1>
+                  NEW <em>MISSION</em>
+                </h1>
+                <p>Give yourself or your crew something to look forward to.</p>
+              </div>
+              <MissionForm
+                key={player.id}
+                draft={draft}
+                partner={other.name}
+                favorites={game.favorites || []}
+                onSubmit={create}
+                onPick={(data) => {
+                  setDraft(data)
+                  setPicking(true)
+                }}
+              />
+            </>
+          )}
+          {url.pathname === '/crew' && (
+            <>
+              <div className="page-head">
+                <div className="eyebrow">
+                  <i /> CONTACTS
+                </div>
+                <h1>
+                  YOUR <em>CREW</em>
+                </h1>
+                <p>Good company makes for a better adventure.</p>
+              </div>
+              <div className="page-grid">
+                {[
+                  ...players,
+                  { id: 'boss', name: 'The Boss', title: 'Household crime syndicate leader' },
+                ].map((p) => (
+                  <button
+                    key={p.id}
+                    className="contact-card"
+                    onClick={() => {
+                      setContact(p.id)
+                      setPanel('contacts')
+                    }}
+                  >
+                    <Avatar id={p.id} />
+                    <span>
+                      <strong>{p.name}</strong>
+                      <small>{p.title}</small>
+                    </span>
+                    <ChevronRight size={18} />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {url.pathname === '/reputation' && (
+            <>
+              <div className="page-head">
+                <div className="eyebrow">
+                  <i /> PLAYER PROGRESSION
+                </div>
+                <h1>
+                  STREET <em>REPUTATION</em>
+                </h1>
+                <p>A record of the good things you’ve done.</p>
+              </div>
+              <div className="rep-summary">
+                <Avatar id={player.id} />
+                <div>
+                  <strong>
+                    {player.name} · LEVEL {level}
+                  </strong>
+                  <small>
+                    {xp} lifetime XP · {250 - (xp % 250)} XP to next level
+                  </small>
+                  <span className="xp-track">
+                    <i style={{ width: (xp % 250) / 2.5 + '%' }} />
+                  </span>
+                </div>
+              </div>
+              <div className="page-grid">
+                {Object.entries(categories)
+                  .filter(([id]) => id !== 'mystery')
+                  .map(([id, c]) => {
+                    const earned = game.awards
+                      .filter(
+                        (a, i, all) =>
+                          a.category === id &&
+                          (id === 'crew'
+                            ? all.findIndex((x) => x.mission === a.mission) === i
+                            : a.player === player.id),
+                      )
+                      .reduce((n, a) => n + a.xp, 0)
+                    return (
+                      <div className="reputation-bar" key={id} style={tint(id as Category)}>
+                        <CategoryIcon category={id as Category} />
+                        <strong>
+                          {c.label} · LVL {levelFor(earned)}
+                        </strong>
+                        <small>{earned} XP</small>
+                        <span className="xp-track">
+                          <i style={{ width: (earned % 250) / 2.5 + '%' }} />
+                        </span>
+                      </div>
+                    )
+                  })}
+              </div>
+              <h2 className="subhead">ACHIEVEMENTS</h2>
+              <div className="page-grid">
+                {achievements.map((a) => {
+                  const count = achievementCount(game, a)
+                  return (
+                    <div className="achievement" key={a.id}>
+                      {count >= a.goal ? <Trophy size={20} /> : <LockKeyhole size={18} />}
+                      <span>
+                        <strong>{a.title}</strong>
+                        <small>{a.hint}</small>
+                      </span>
+                      <b>
+                        {Math.min(count, a.goal)}/{a.goal}
+                      </b>
+                    </div>
+                  )
+                })}
+              </div>
+              {game.awards.some((award) => award.player === player.id) && (
+                <>
+                  <h2 className="subhead">XP HISTORY</h2>
+                  <div className="page-grid">
+                    {game.awards
+                      .filter((award) => award.player === player.id)
+                      .slice()
+                      .reverse()
+                      .map((award) => (
+                        <div className="achievement" key={award.id} style={tint(award.category)}>
+                          <CategoryIcon category={award.category} />
+                          <span>
+                            <strong>{game.missions.find((m) => m.id === award.mission)?.title || 'Mission'}</strong>
+                            <small>{categories[award.category].label}</small>
+                          </span>
+                          <b>+{award.xp} XP</b>
+                        </div>
+                      ))}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+          {!nav.some((n) => n.path === url.pathname) && (
+            <NavLink to="/" className="button">
+              Return to the world
+            </NavLink>
+          )}
+        </main>
+      )}
+      <nav className="nav" aria-label="Primary navigation">
+        {nav.map((n) => (
+          <NavLink
+            key={n.path}
+            to={n.path}
+            end
+            className={n.path === '/new' ? 'new-nav' : ''}
+            onClick={() => {
+              setPicking(false)
+              setSelected(undefined)
+              setPanel(undefined)
+            }}
+          >
+            <span>
+              <n.icon size={19} />
+            </span>
+            {n.label}
+          </NavLink>
+        ))}
+      </nav>
+      <AnimatePresence>
+        {mission && (
+          <Modal key="mission" title={mission.title} onClose={() => setSelected(undefined)}>
+            <div className="mission-detail" style={tint(mission.category)}>
+              <span className="mission-icon">
+                <CategoryIcon category={mission.category} size={23} />
+              </span>
+              <div className="eyebrow">
+                {stateOf(mission) === 'incoming'
+                  ? 'INCOMING TRANSMISSION'
+                  : categories[mission.category].label}{' '}
+                / {stateOf(mission)}
+              </div>
+              <h2>{mission.title}</h2>
+              <p>{mission.description}</p>
+              {mission.contact && (
+                <div className="detail-contact">
+                  <Avatar id={mission.contact} />
+                  <span>
+                    {mission.contact === 'boss'
+                      ? 'The Boss · Fictional transmission'
+                      : players.find((p) => p.id === mission.contact)?.name}
+                  </span>
+                </div>
+              )}
+              <div className="mission-meta">
+                <span>
+                  <MapPin size={14} /> {loc(mission)}
+                </span>
+                <strong>+{mission.xp} XP</strong>
+              </div>
+              {mission.release && stateOf(mission) === 'upcoming' && (
+                <p className="date">
+                  <Clock3 size={14} /> Releases {dateLabel(mission.release)}
+                </p>
+              )}
+              {mission.preferred && (
+                <p className="date">
+                  <Clock3 size={14} /> Suggested {dateLabel(mission.preferred)}
+                </p>
+              )}
+              {mission.deadline && (
+                <p className="date">
+                  <Clock3 size={14} /> Closes {dateLabel(mission.deadline)}
+                </p>
+              )}
+              {mission.objectives?.map((o, index) => (
+                <label className="objective" key={index}>
+                  <input
+                    type="checkbox"
+                    checked={o.checked}
+                    disabled={
+                      !mission.assigned.includes(player.id) ||
+                      !['available', 'active'].includes(stateOf(mission)) ||
+                      !!mission.done?.includes(player.id) ||
+                      !!(mission.sequential && mission.objectives?.slice(0, index).some((x) => !x.checked))
+                    }
+                    onChange={() =>
+                      update((g) => ({
+                        ...g,
+                        missions: g.missions.map((m) =>
+                          m.id === mission.id
+                            ? {
+                                ...m,
+                                objectives: m.objectives?.map((x, i) =>
+                                  i === index ? { ...x, checked: !x.checked } : x,
+                                ),
+                              }
+                            : m,
+                        ),
+                      }))
+                    }
+                  />
+                  {o.title}
+                </label>
+              ))}
+              {mission.rule === 'all' && (
+                <p className="date">
+                  <Users size={15} /> {mission.done?.length || 0} of {mission.assigned.length} crew
+                  contributions
+                </p>
+              )}
+              <div className="dialog-actions">
+                {mission.assigned.includes(player.id) && stateOf(mission) === 'incoming' && (
+                  <>
+                    <button className="button primary" onClick={() => action(mission, 'accept')}>
+                      Accept mission
+                    </button>
+                    <button className="button" onClick={() => action(mission, 'decline')}>
+                      Decline
+                    </button>
+                  </>
+                )}
+                {mission.assigned.includes(player.id) &&
+                  ['available', 'active'].includes(stateOf(mission)) &&
+                  !mission.done?.includes(player.id) && (
+                    <>
+                      <button
+                        className="button primary"
+                        disabled={mission.objectives?.some((o) => !o.checked)}
+                        onClick={() => action(mission, 'complete')}
+                      >
+                        <CircleCheck size={17} /> Complete mission
+                      </button>
+                      <button className="button" onClick={() => action(mission, 'track')}>
+                        <Crosshair size={16} /> Track
+                      </button>
+                    </>
+                  )}
+                {mission.point && (
+                  <button
+                    className="button"
+                    onClick={() => {
+                      setCamera([...(mission.point as [number, number])])
+                      setSelected(undefined)
+                      navigate('/')
+                    }}
+                  >
+                    <MapPin size={15} /> Locate
+                  </button>
+                )}
+                {mission.owner === player.id && !terminal.includes(stateOf(mission)) && (
+                  <button className="button" onClick={() => action(mission, 'cancel')}>
+                    Cancel mission
+                  </button>
+                )}
+                {terminal.includes(stateOf(mission)) && stateOf(mission) !== 'archived' && (
+                  <button className="button" onClick={() => action(mission, 'archive')}>
+                    Archive
+                  </button>
+                )}
+              </div>
+            </div>
+          </Modal>
+        )}
+        {panel && (
+          <Modal
+            key={panel}
+            title={
+              panel === 'inbox'
+                ? 'Incoming missions'
+                : panel === 'home'
+                  ? 'Home Base'
+                  : panel === 'contacts'
+                    ? 'Contact'
+                    : 'Settings'
+            }
+            onClose={() => setPanel(undefined)}
+          >
+            {panel === 'home' && (
+              <>
+                <div className="eyebrow">
+                  <House size={15} /> SAFEHOUSE
+                </div>
+                <h2>HOME BASE</h2>
+                <p>A place to recharge, play and check in with The Boss.</p>
+                <div className="dialog-list">
+                  {available
+                    .filter((m) => m.place !== 'map')
+                    .map((m) => (
+                      <MissionCard key={m.id} m={m} now={now} onClick={() => open(m)} />
+                    ))}
+                </div>
+              </>
+            )}
+            {panel === 'inbox' && (
+              <>
+                <div className="eyebrow">
+                  <Bell size={15} /> TRANSMISSIONS
+                </div>
+                <h2>INCOMING</h2>
+                <div className="dialog-list">
+                  {incoming.map((m) => (
+                    <MissionCard key={m.id} m={m} now={now} onClick={() => open(m)} />
+                  ))}
+                  {!incoming.length && <p>No incoming requests.</p>}
+                </div>
+              </>
+            )}
+            {panel === 'contacts' && (
+              <>
+                <Avatar id={contact} />
+                <div className="eyebrow">CREW CONTACT</div>
+                <h2>{contact === 'boss' ? 'THE BOSS' : players.find((p) => p.id === contact)?.name}</h2>
+                <p>
+                  {contact === 'boss'
+                    ? 'Household crime syndicate leader. Conditionally satisfied.'
+                    : players.find((p) => p.id === contact)?.title}
+                </p>
+                <p>
+                  {contactXP} contact XP{contact === 'boss' ? ' · ' + petTitle(contactXP) : ''}
+                </p>
+                <div className="dialog-list">
+                  {missions
+                    .filter(
+                      (m) =>
+                        m.contact === contact ||
+                        (m.assigned.includes(contact) && m.category === 'relationship'),
+                    )
+                    .map((m) => (
+                      <MissionCard key={m.id} m={m} now={now} onClick={() => open(m)} />
+                    ))}
+                </div>
+                <button
+                  className="button primary"
+                  onClick={() => {
+                    setDraft({
+                      ...emptyDraft,
+                      category: contact === 'boss' ? 'pet' : contact === player.id ? 'self' : 'relationship',
+                      assignee: contact === other.id ? 'partner' : 'me',
+                      place: contact === 'boss' ? 'home' : 'anywhere',
+                    })
+                    setPanel(undefined)
+                    navigate('/new')
+                  }}
+                >
+                  New mission
+                </button>
+              </>
+            )}
+            {panel === 'settings' && (
+              <>
+                <div className="eyebrow">
+                  <Settings2 size={15} /> GAME OPTIONS
+                </div>
+                <h2>SETTINGS</h2>
+                <button className="button" onClick={switchPlayer}>
+                  <ArrowDownUp size={16} /> Switch to {other.name}
+                </button>
+                <div className="options">
+                  {(['sound', 'vibration', 'announcements', 'random', 'paused'] as const).map((k) => (
+                    <label key={k}>
+                      <input
+                        type="checkbox"
+                        checked={game.settings[k] ?? true}
+                        onChange={(e) => pref(k, e.target.checked)}
+                      />
+                      {k === 'paused'
+                        ? 'Pause optional gameplay'
+                        : k === 'sound'
+                          ? 'Sound effects'
+                          : k === 'random'
+                            ? 'Optional world events'
+                            : k === 'announcements'
+                              ? 'Mission announcements'
+                              : 'Vibration'}
+                    </label>
+                  ))}
+                  <label>
+                    Animation intensity
+                    <select
+                      value={game.settings.intensity}
+                      onChange={(e) => pref('intensity', e.target.value as 'low' | 'full')}
+                    >
+                      <option value="full">Cinematic</option>
+                      <option value="low">Compact</option>
+                    </select>
+                  </label>
+                  <label>
+                    Quiet hours{' '}
+                    <input
+                      aria-label="Quiet hours start"
+                      type="time"
+                      value={game.settings.quietFrom}
+                      onChange={(e) => pref('quietFrom', e.target.value)}
+                    />
+                    <input
+                      aria-label="Quiet hours end"
+                      type="time"
+                      value={game.settings.quietTo}
+                      onChange={(e) => pref('quietTo', e.target.value)}
+                    />
+                  </label>
+                </div>
+                <div className="demo-clock">
+                  <div className="eyebrow">
+                    <Clock3 size={13} /> DEMO CLOCK
+                  </div>
+                  <input
+                    aria-label="Demo date and time"
+                    type="datetime-local"
+                    value={new Date(+now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        const clock = new Date(e.target.value).toISOString()
+                        update((g) => materialize({ ...g, clock }, new Date(clock)))
+                      }
+                    }}
+                  />
+                  <div className="dialog-actions">
+                    <button className="button" onClick={() => clockShift(60)}>
+                      +1 hour
+                    </button>
+                    <button className="button" onClick={() => clockShift(1440)}>
+                      +1 day
+                    </button>
+                    <button className="button" onClick={() => clockShift(10080)}>
+                      +1 week
+                    </button>
+                    <button className="button" onClick={() => update((g) => ({ ...g, clock: undefined }))}>
+                      Live time
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </Modal>
+        )}
+        {waiting && !panel && !selected && !celebrate && (
+          <motion.aside
+            className="transmission"
+            style={tint(waiting.category)}
+            initial={reduced ? false : { y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ opacity: 0 }}
+            role="status"
+          >
+            <button
+              className="close icon-button"
+              aria-label="Dismiss transmission"
+              onClick={() => dismiss(waiting.id)}
+            >
+              <X size={17} />
+            </button>
+            <Avatar id={waiting.contact || waiting.owner} />
+            <div className="eyebrow">INCOMING TRANSMISSION</div>
+            <h3>{waiting.title}</h3>
+            <p>{waiting.description}</p>
+            <div className="dialog-actions">
+              {stateOf(waiting) === 'incoming' && (
+                <button
+                  className="button primary"
+                  onClick={() => {
+                    dismiss(waiting.id)
+                    action(waiting, 'accept')
+                  }}
+                >
+                  Accept
+                </button>
+              )}
+              <button
+                className="button"
+                onClick={() => {
+                  dismiss(waiting.id)
+                  open(waiting)
+                }}
+              >
+                View details
+              </button>
+              {stateOf(waiting) === 'incoming' && (
+                <button
+                  className="button"
+                  onClick={() => {
+                    dismiss(waiting.id)
+                    action(waiting, 'decline')
+                  }}
+                >
+                  Decline
+                </button>
+              )}
+            </div>
+          </motion.aside>
+        )}
+        {celebrate && (
+          <Modal
+            key="celebrate"
+            title="Mission passed"
+            extra="celebrate"
+            onClose={() => setCelebrate(undefined)}
+          >
+            <div className="completion" style={tint(celebrate.m.category)}>
+              <div className="celebration-sparks" aria-hidden="true">
+                {Array.from({ length: 12 }, (_, i) => (
+                  <i
+                    key={i}
+                    style={{ '--angle': i * 30 + 'deg', '--delay': i * 0.024 + 's' } as CSSProperties}
+                  />
+                ))}
+              </div>
+              <Sparkles size={42} />
+              <div className="eyebrow">
+                {celebrate.level
+                  ? 'LEVEL UP'
+                  : celebrate.m.kind === 'coop'
+                    ? 'CREW VICTORY'
+                    : 'OBJECTIVE COMPLETE'}
+              </div>
+              <h2>
+                MISSION
+                <br />
+                PASSED
+              </h2>
+              <strong>
+                +{celebrate.xp} {categories[celebrate.m.category].label.toUpperCase()} XP
+              </strong>
+              <motion.span className="xp-track">
+                <motion.i
+                  initial={{ width: reduced ? (xp % 250) / 2.5 + '%' : '0%' }}
+                  animate={{ width: (xp % 250) / 2.5 + '%' }}
+                  transition={{ duration: reduced ? 0 : 1 }}
+                />
+              </motion.span>
+              <p>{celebrate.m.category === 'pet' ? 'The Boss approves.' : celebrate.m.title}</p>
+              {celebrate.unlock.map((title) => (
+                <p key={title}>
+                  <Trophy size={14} /> Unlocked · {title}
+                </p>
+              ))}
+              <button className="button primary" onClick={() => setCelebrate(undefined)}>
+                Back to the world <ArrowRight size={16} />
+              </button>
+            </div>
+          </Modal>
+        )}
+      </AnimatePresence>
+      {toast && (
+        <div className="toast" role="status">
+          <CircleCheck size={18} />
+          {toast}
+        </div>
+      )}
+    </div>
+  )
+}
