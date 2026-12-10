@@ -1460,3 +1460,37 @@ input[type='checkbox'] {
     white-space: normal;
   }
 }
+
+.map-mode {
+  align-items: center;
+  background: #191624ed;
+  border: 1px solid #57425f;
+  border-radius: 4px;
+  color: #f2c4e0;
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 600;
+  gap: 6px;
+  padding: 5px 8px;
+  pointer-events: auto;
+}
+
+.map-mode:not(:disabled):hover {
+  border-color: var(--pink);
+}
+
+.map-frame[data-map='real'] .map-legend {
+  bottom: 24px;
+}
+
+.map-frame .maplibregl-ctrl-attrib {
+  background: #171423e8;
+  color: #d8cde2;
+  font-size: 9px;
+  line-height: 17px;
+}
+
+.map-frame .maplibregl-ctrl-attrib a {
+  color: inherit;
+  text-decoration: underline;
+}

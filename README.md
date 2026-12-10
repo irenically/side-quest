@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-The local development server defaults to demo mode and requires no accounts, API keys, tile servers, or paid services. Chromium, Firefox, or Safari with WebGL can render the map. If WebGL is unavailable, play through the mission journal.
+The local development server defaults to demo mode and requires no accounts, API keys, or paid services. The real map loads OpenStreetMap data through OpenFreeMap. Use the map toggle to switch to the bundled demo map, which also loads automatically offline. Chromium, Firefox, or Safari with WebGL can render the map. If WebGL is unavailable, play through the mission journal.
 
 - Select a glowing mission pin for a preview. Use Home Base for location-independent missions and pet care.
 - Open **New Mission** to create a request for the other player. Use **Advanced settings** to select a map position, recurrence, or timed release.
@@ -33,7 +33,7 @@ Production requires explicit demo opt-in. The build includes a manifest, origina
 | --- | --- |
 | `src/game.ts` | Lifecycle, seeded world, releases, recurrence, XP, and achievements |
 | `src/storage.ts` | Local world adapter and TanStack Query cache |
-| `src/WorldMap.tsx`, `src/mapStyle.ts` | MapLibre viewport, fictional map geometry, mission markers |
+| `src/WorldMap.tsx`, `src/mapStyle.ts`, `src/realMapStyle.ts` | MapLibre viewport, fictional map geometry, mission markers |
 | `src/App.tsx`, `src/MissionForm.tsx` | HUD, journal, mission creation, crew, reputation, settings |
 | `public/` | Original portrait and icons, manifest, service worker |
 | `supabase/migrations/` | Relational schema, access policies, invitations, transactional completion |

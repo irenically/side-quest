@@ -1,6 +1,6 @@
 # Architecture and scope
 
-The primary application route is the world map. The demo’s geometry is original procedural cartography. Its coordinates anchor the fictional viewport near Miami for convenient camera math. Pins and the player dot represent fictional data. No location permission is requested. `VITE_MAP_STYLE_URL` can substitute a licensed MapLibre style for development, whose source attribution should be included in the style.
+The primary application route is the world map. Online play uses OpenFreeMap vector tiles based on OpenStreetMap, rendered in Side Quest’s own MapLibre style. The map toggle selects between real geography and the bundled procedural demo map. Offline play and tile failures fall back to the bundled map. Seeded pins and the player dot represent fictional game data around Miami. No location permission is requested. `VITE_MAP_STYLE_URL` can replace the online MapLibre style with a licensed style that includes source attribution.
 
 Browser storage is the local authority for the demo. TanStack Query exposes the current snapshot, and storage events refresh other tabs. Game rules are independent of React. Completion is idempotent by mission and player in a local world. A mobile sheet and reduced-motion-aware feedback keep the map context intact. The service worker caches only same-origin shell assets.
 

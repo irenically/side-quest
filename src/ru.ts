@@ -265,4 +265,9 @@ export const russian: Readonly<Record<string, string>> = {
   'Description must be 1200 characters or fewer.': 'Описание должно содержать не более 1200 символов.',
   'Choose a whole number from 1 to 500.': 'Введи целое число от 1 до 500.',
   'Location name must be 70 characters or fewer.': 'Название места должно содержать не более 70 символов.',
+  'Real map': 'Реальная карта',
+  'Demo map': 'Демо-карта',
+  'Offline map': 'Офлайн-карта',
+  'Show real map': 'Включить реальную карту',
+  'Show demo map': 'Включить демо-карту',
 }
