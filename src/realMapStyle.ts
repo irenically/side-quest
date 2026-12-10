@@ -2,7 +2,7 @@ import type { ExpressionSpecification, FilterSpecification, StyleSpecification }
 import type { Locale } from './locale'
 
 export const realTileSource = 'https://tiles.openfreemap.org/planet'
-const source = 'openmaptiles'
+import { mapTileSourceId as source } from './mapPlace'
 const roads: FilterSpecification = [
   'match',
   ['get', 'class'],

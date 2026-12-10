@@ -1513,3 +1513,16 @@ input[type='checkbox'] {
   cursor: default;
   opacity: 0.55;
 }
+
+.world-heading h1.world-place-name {
+  max-width: min(680px, calc(100vw - 95px));
+  overflow-wrap: anywhere;
+  font-size: clamp(32px, 5.5vw, 83px);
+}
+
+.world-heading .world-place-district {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #e4cde1;
+}

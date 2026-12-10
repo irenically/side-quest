@@ -23,6 +23,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { categories, home, status, type Category, type Mission } from './game'
 import { labels, mapStyle } from './mapStyle'
 import { realMapStyle } from './realMapStyle'
+import { mapTileSourceId, nearbyPlace, readOverviewPlaces } from './mapPlace'
+import type { Feature } from 'geojson'
 
 maplibre.setWorkerUrl(workerUrl)
 
@@ -71,6 +73,9 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
   const [expanded, setExpanded] = useState(false)
   const [position, setPosition] = useState<[number, number]>()
   const [nearby, setNearby] = useState(false)
+  const [place, setPlace] = useState<{ locality?: string; district?: string }>({})
+  const placeTitle = nearby ? place.locality || place.district : undefined
+  const placeSubtitle = nearby && place.locality ? place.district : undefined
   const [locating, setLocating] = useState(false)
   const [locationError, setLocationError] = useState('')
 
@@ -299,15 +304,45 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
       return
     }
     const playerPosition = maplibre.LngLat.convert(position)
+    const isNearby = () => world.getZoom() >= 12 && world.getCenter().distanceTo(playerPosition) < 3000
+    const source = world.getSource<maplibre.VectorTileSource>(mapTileSourceId)
+    const request = new AbortController()
+    let overview: Feature[] = []
+    const readPlace = () => {
+      if (!isNearby()) return
+      const detail = source ? world.querySourceFeatures(mapTileSourceId, { sourceLayer: 'place' }) : []
+      const next = nearbyPlace([...detail, ...overview], playerPosition, locale)
+      setPlace((previous) =>
+        previous.locality === next.locality && previous.district === next.district ? previous : next,
+      )
+    }
     const updateNearby = () => {
-      setNearby(world.getZoom() >= 12 && world.getCenter().distanceTo(playerPosition) < 3000)
+      const close = isNearby()
+      setNearby(close)
+      if (close) readPlace()
     }
+    setPlace({})
     updateNearby()
-    world.on('moveend', updateNearby)
-    return () => {
-      world.off('moveend', updateNearby)
+    const tileTemplate = !customStyle && source?.tiles[0]
+    if (tileTemplate) {
+      void readOverviewPlaces(tileTemplate, playerPosition, request.signal)
+        .then((features) => {
+          if (request.signal.aborted) return
+          overview = features
+          readPlace()
+        })
+        .catch(() => {
+          // The detailed tile labels remain usable when the overview tile cannot load.
+        })
     }
-  }, [loaded, position, real])
+    world.on('moveend', updateNearby)
+    world.on('idle', readPlace)
+    return () => {
+      request.abort()
+      world.off('moveend', updateNearby)
+      world.off('idle', readPlace)
+    }
+  }, [loaded, locale, position, real])
 
   return (
     <div
@@ -330,8 +365,8 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
           )}
         </div>
         {real ? (
-          <h1>
-            <span>{t(nearby ? 'YOUR AREA' : 'WORLD MAP')}</span>
+          <h1 className={placeTitle ? 'world-place-name' : undefined}>
+            <span>{placeTitle || t(nearby ? 'YOUR AREA' : 'WORLD MAP')}</span>
           </h1>
         ) : (
           <h1>
@@ -339,7 +374,9 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
             <span>{(locale === 'ru' ? '' : ' ') + t('DISTRICT')}</span>
           </h1>
         )}
-        <p>{t('Every street has a story.')}</p>
+        <p className={placeSubtitle ? 'world-place-district' : undefined}>
+          {placeSubtitle || t('Every street has a story.')}
+        </p>
         <button
           type="button"
           className="map-mode"
