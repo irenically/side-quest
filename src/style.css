@@ -1437,3 +1437,26 @@ input[type='checkbox'] {
     font-size: 8px;
   }
 }
+
+:lang(ru) {
+  --display: 'Arial Narrow', 'Liberation Sans Narrow', 'DejaVu Sans Condensed', sans-serif;
+  --tech: 'DejaVu Sans', Arial, sans-serif;
+}
+
+:lang(ru) .mission-type {
+  white-space: normal;
+}
+
+:lang(ru) .page-head h1 {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  :lang(ru) .world-heading h1 {
+    font-size: clamp(24px, 7vw, 48px);
+  }
+
+  :lang(ru) .nav a {
+    white-space: normal;
+  }
+}

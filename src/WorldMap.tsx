@@ -1,3 +1,4 @@
+import { useLocale } from './locale'
 import { useEffect, useRef, useState } from 'react'
 import * as maplibre from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -39,6 +40,7 @@ interface Props {
 }
 const center: [number, number] = [-80.198, 25.771]
 export function WorldMap({ missions, now, selected, camera, onSelect, onHome, picking, onPick }: Props) {
+  const { locale, t } = useLocale()
   const container = useRef<HTMLDivElement>(null)
   const holder = useRef<HTMLDivElement>(null)
   const map = useRef<maplibre.Map | null>(null)
@@ -103,7 +105,7 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
         if (f.geometry.type !== 'Point') return
         const d = document.createElement('span')
         d.className = 'map-label ' + (f.properties?.name === 'BISCAYNE BAY' ? 'bay' : '')
-        d.textContent = f.properties?.name
+        d.textContent = t(f.properties?.name || '')
         marker(f.geometry.coordinates as [number, number], d)
       })
     const add = (
@@ -144,10 +146,10 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
         s + ' ' + (m.deadline ? 'timed ' : '') + (selected === m.id ? 'selected' : ''),
       )
     }
-    add(home, 'Home Base', '#ffbd72', <House size={17} />, onHome, 'home-pin')
+    add(home, t('Home Base'), '#ffbd72', <House size={17} />, onHome, 'home-pin')
     const p = document.createElement('span')
     p.className = 'player-dot'
-    p.title = 'Demo player position'
+    p.title = t('Demo player position')
     marker([-80.211, 25.765], p)
     return () => {
       all.forEach(({ marker, root }) => {
@@ -155,39 +157,43 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
         if (root) queueMicrotask(() => root.unmount())
       })
     }
-  }, [loaded, missions, now, selected, onSelect, onHome, picking])
+  }, [loaded, missions, now, selected, onSelect, onHome, picking, t])
   return (
     <div className={'map-frame ' + (expanded ? 'expanded' : '') + (picking ? ' picking' : '')} ref={holder}>
-      <div ref={container} className="map-canvas" aria-label="Interactive world map" />
-      {error && <div className="map-error">Map rendering is unavailable. Open Missions to play.</div>}
+      <div ref={container} className="map-canvas" aria-label={t('Interactive world map')} />
+      {error && <div className="map-error">{t('Map rendering is unavailable. Open Missions to play.')}</div>}
       <div className="map-shade" />
       <div className="world-heading">
         <div className="eyebrow">
-          <span /> LIVE WORLD <i /> MIAMI, FL
+          <span />
+          {' ' + t('LIVE WORLD') + ' '}
+          <i />
+          {' ' + t('MIAMI, FL')}
         </div>
         <h1>
-          VICE<span> DISTRICT</span>
+          {t('VICE')}
+          <span>{(locale === 'ru' ? '' : ' ') + t('DISTRICT')}</span>
         </h1>
-        <p>Every street has a story.</p>
+        <p>{t('Every street has a story.')}</p>
       </div>
       <div className="map-tools">
         <button
-          title="Reset map bearing"
-          aria-label="Reset map bearing"
+          title={t('Reset map bearing')}
+          aria-label={t('Reset map bearing')}
           onClick={() => map.current?.resetNorth()}
         >
           <Compass size={19} />
         </button>
         <div>
-          <button aria-label="Zoom in" onClick={() => map.current?.zoomIn()}>
+          <button aria-label={t('Zoom in')} onClick={() => map.current?.zoomIn()}>
             <Plus size={18} />
           </button>
-          <button aria-label="Zoom out" onClick={() => map.current?.zoomOut()}>
+          <button aria-label={t('Zoom out')} onClick={() => map.current?.zoomOut()}>
             <Minus size={18} />
           </button>
         </div>
         <button
-          aria-label="Center world"
+          aria-label={t('Center world')}
           onClick={() =>
             map.current?.flyTo({
               center,
@@ -200,23 +206,23 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
           <Crosshair size={18} />
         </button>
         <button
-          aria-label={expanded ? 'Exit expanded map' : 'Expand map'}
+          aria-label={t(expanded ? 'Exit expanded map' : 'Expand map')}
           onClick={() => setExpanded(!expanded)}
         >
           <Expand size={16} />
         </button>
       </div>
-      {picking && <div className="map-pick">Select a location on the map</div>}
+      {picking && <div className="map-pick">{t('Select a location on the map')}</div>}
       <div className="map-legend">
-        <span className="legend-title">MAP KEY</span>
+        <span className="legend-title">{t('MAP KEY')}</span>
         {Object.entries(categories).map(([id, c]) => (
           <span key={id} style={{ color: c.color }}>
             <CategoryIcon category={id as Category} size={12} />
-            <i>{c.label}</i>
+            <i>{t(c.label)}</i>
           </span>
         ))}
       </div>
-      <div className="map-credit">SIDE QUEST CARTOGRAPHY</div>
+      <div className="map-credit">{t('SIDE QUEST CARTOGRAPHY')}</div>
     </div>
   )
 }

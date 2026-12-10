@@ -47,15 +47,16 @@ import {
   type Mission,
   type Category,
 } from './game'
+import { localizeMission, useLocale } from './locale'
 import { useWorld } from './storage'
 import { MissionForm, type Draft } from './MissionForm'
 
 const stamp = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
-const dateLabel = (d: string) =>
-  new Date(d).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const dateLabel = (d: string, locale: string) =>
+  new Date(d).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const tint = (category: Category) => ({ '--accent': categories[category].color }) as CSSProperties
-const loc = (m: Mission) =>
-  m.place === 'map' ? m.location || 'Pinned location' : m.place === 'home' ? 'Home Base' : 'Anywhere'
+const loc = (m: Mission, t: (message: string) => string) =>
+  m.place === 'map' ? m.location || t('Pinned location') : m.place === 'home' ? t('Home Base') : t('Anywhere')
 const terminal = ['completed', 'expired', 'declined', 'cancelled', 'archived']
 const nav = [
   { path: '/', label: 'World', icon: Map },
@@ -104,6 +105,7 @@ function Avatar({ id }: { id: string }) {
   )
 }
 function MissionCard({ m, now, onClick }: { m: Mission; now: Date; onClick: () => void }) {
+  const { t } = useLocale()
   const state = status(m, now)
   return (
     <button className="mission-card" style={tint(m.category)} onClick={onClick}>
@@ -113,27 +115,30 @@ function MissionCard({ m, now, onClick }: { m: Mission; now: Date; onClick: () =
       <span className="mission-info">
         <span className="mission-type">
           {state === 'incoming'
-            ? 'INCOMING SIDE QUEST'
+            ? t('INCOMING SIDE QUEST')
             : state === 'active'
-              ? 'IN PROGRESS'
+              ? t('IN PROGRESS')
               : m.kind === 'pet'
-                ? 'PET TRANSMISSION'
+                ? t('PET TRANSMISSION')
                 : m.kind === 'daily'
-                  ? 'DAILY MISSION'
+                  ? t('DAILY MISSION')
                   : m.kind === 'coop'
-                    ? 'CO-OP MISSION'
+                    ? t('CO-OP MISSION')
                     : state === 'upcoming'
-                      ? 'UPCOMING MISSION'
-                      : categories[m.category].label}
+                      ? t('UPCOMING MISSION')
+                      : t(categories[m.category].label)}
         </span>
         <strong>{m.title}</strong>
         <small>
           <MapPin size={12} />
-          {loc(m)}
+          {loc(m, t)}
         </small>
       </span>
       <span className="card-end">
-        <b>+{m.xp} XP</b>
+        <b>
+          +{m.xp}
+          {' ' + t('XP')}
+        </b>
         <ChevronRight size={15} />
       </span>
     </button>
@@ -150,6 +155,7 @@ function Modal({
   onClose: () => void
   extra?: string
 }) {
+  const { t } = useLocale()
   const reduced = useReducedMotion()
   const dialog = useRef<HTMLElement>(null)
   const close = useRef(onClose)
@@ -202,7 +208,7 @@ function Modal({
         animate={{ y: 0, opacity: 1 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <button className="close icon-button" aria-label="Close" onClick={onClose}>
+        <button className="close icon-button" aria-label={t('Close')} onClick={onClose}>
           <X size={20} />
         </button>
         {children}
@@ -211,6 +217,7 @@ function Modal({
   )
 }
 export function App() {
+  const { locale, setLocale, t } = useLocale()
   const { game, update, refresh } = useWorld()
   const [tick, setTick] = useState(Date.now())
   const now = game.clock ? new Date(game.clock) : new Date(tick)
@@ -239,14 +246,16 @@ export function App() {
     .reduce((n, a) => n + a.xp, 0)
   const xp = total(game),
     level = levelFor(xp)
-  const missions = game.missions.filter(
-    (m) =>
-      visible(m, player.id) &&
-      (!m.after ||
-        game.missions.some(
-          (p) => p.id === m.after && p.done?.length && ['completed', 'archived'].includes(p.state),
-        )),
-  )
+  const missions = game.missions
+    .filter(
+      (m) =>
+        visible(m, player.id) &&
+        (!m.after ||
+          game.missions.some(
+            (p) => p.id === m.after && p.done?.length && ['completed', 'archived'].includes(p.state),
+          )),
+    )
+    .map((m) => localizeMission(locale, m))
   const stateOf = (m: Mission) => status(m, now)
   const canSeeFeed = (m: Mission) =>
     m.assigned.includes(player.id) && (!game.settings.paused || m.category === 'pet')
@@ -320,22 +329,26 @@ export function App() {
         game.settings.intensity === 'low' ||
         (m.kind === 'daily' && levelFor(total(updated)) === level && !unlock.length)
       )
-        setToast('Mission passed  ·  +' + gained + ' XP')
+        setToast(t('Mission passed  ·  +{xp} XP', { xp: gained }))
       else setCelebrate({ m, xp: gained, level: levelFor(total(updated)) > level, unlock })
       if (game.settings.sound) sound(true)
       if (game.settings.vibration) navigator.vibrate?.([35, 45, 65])
     } else if (act === 'complete' && updated.missions.find((x) => x.id === m.id)?.done?.includes(player.id)) {
       setSelected(undefined)
-      setToast('Contribution recorded. Waiting for your crew.')
+      setToast(t('Contribution recorded. Waiting for your crew.'))
     } else if (act === 'track') {
-      setToast('Objective tracked')
+      setToast(t('Objective tracked'))
       setSelected(undefined)
     } else if (act === 'accept') {
-      setToast('Mission accepted')
+      setToast(t('Mission accepted'))
     } else if (act === 'decline' || act === 'cancel' || act === 'archive') {
       setSelected(undefined)
       setToast(
-        act === 'decline' ? 'Request declined' : act === 'archive' ? 'Mission archived' : 'Mission cancelled',
+        act === 'decline'
+          ? t('Request declined')
+          : act === 'archive'
+            ? t('Mission archived')
+            : t('Mission cancelled'),
       )
     }
   }
@@ -392,7 +405,7 @@ export function App() {
     })
     setDraft(emptyDraft)
     navigate('/')
-    setToast(request ? 'Side quest sent' : 'Mission added to the world')
+    setToast(request ? t('Side quest sent') : t('Mission added to the world'))
   }
   const journal = missions.filter((m) => {
     const s = stateOf(m)
@@ -423,7 +436,7 @@ export function App() {
     setAnnouncement(undefined)
     setPanel(undefined)
     update((g) => ({ ...g, player: other.id }))
-    setToast('Now playing as ' + other.name)
+    setToast(t('Now playing as {name}', { name: t(other.name) }))
   }
   const daytime = now.getHours()
   return (
@@ -448,21 +461,21 @@ export function App() {
             <strong>
               SIDE <i>QUEST</i>
             </strong>
-            <small>LIFE IS BETTER IN CO-OP.</small>
+            <small>{t('LIFE IS BETTER IN CO-OP.')}</small>
           </span>
         </NavLink>
         <div className="world-status">
           <span className="online-dot" />
-          {online ? 'WORLD ONLINE' : 'OFFLINE MODE'}
+          {online ? t('WORLD ONLINE') : t('OFFLINE MODE')}
           <i /> <Clock3 size={14} />
-          <button onClick={() => setPanel('settings')} title="Open demo clock">
+          <button onClick={() => setPanel('settings')} title={t('Open demo clock')}>
             {localTime}
           </button>
         </div>
         <div className="top-actions">
           <button
             className="icon-button notification"
-            aria-label="Incoming missions"
+            aria-label={t('Incoming missions')}
             onClick={() => setPanel('inbox')}
           >
             <Bell size={19} />
@@ -470,7 +483,7 @@ export function App() {
           </button>
           <button
             className="icon-button settings-button"
-            aria-label="Settings"
+            aria-label={t('Settings')}
             onClick={() => setPanel('settings')}
           >
             <Settings2 size={18} />
@@ -478,13 +491,14 @@ export function App() {
           <button
             className="profile"
             onClick={() => setPanel('settings')}
-            aria-label="Player settings and switch player"
+            aria-label={t('Player settings and switch player')}
           >
             <Avatar id={player.id} />
             <span className="profile-name">
-              <strong>{player.name}</strong>
+              <strong>{t(player.name)}</strong>
               <small>
-                LEVEL {String(level).padStart(2, '0')}{' '}
+                {t('LEVEL') + ' '}
+                {String(level).padStart(2, '0')}{' '}
                 <span className="xp-track">
                   <i style={{ width: (xp % 250) / 2.5 + '%' }} />
                 </span>
@@ -521,7 +535,7 @@ export function App() {
                   <Target size={22} />
                 </span>
                 <span>
-                  <small>TRACKED OBJECTIVE</small>
+                  <small>{t('TRACKED OBJECTIVE')}</small>
                   <strong>{tracked.title}</strong>
                   <i>
                     {tracked.objectives?.find((o) => !o.checked)?.title || tracked.description.split('.')[0]}
@@ -532,7 +546,8 @@ export function App() {
             )}
             {picking && (
               <button className="button pick-back" onClick={() => setPicking(false)}>
-                <ArrowLeft size={15} /> Back to mission
+                <ArrowLeft size={15} />
+                {' ' + t('Back to mission')}
               </button>
             )}
           </div>
@@ -540,10 +555,11 @@ export function App() {
             <aside className="feed">
               <div className="feed-header">
                 <span className="eyebrow">
-                  <i /> THE DISTRICT
+                  <i />
+                  {' ' + t('THE DISTRICT')}
                 </span>
                 <div>
-                  <h2>MISSION FEED</h2>
+                  <h2>{t('MISSION FEED')}</h2>
                   <span className="feed-signal">
                     <i />
                     <i />
@@ -551,17 +567,19 @@ export function App() {
                     <i />
                   </span>
                 </div>
-                <p>Find your next move.</p>
+                <p>{t('Find your next move.')}</p>
               </div>
               <div className="feed-tabs">
                 <button
                   className={feed === 'available' ? 'current' : ''}
                   onClick={() => setFeed('available')}
                 >
-                  Available <b>{available.length}</b>
+                  {t('Available') + ' '}
+                  <b>{available.length}</b>
                 </button>
                 <button className={feed === 'upcoming' ? 'current' : ''} onClick={() => setFeed('upcoming')}>
-                  Upcoming <b>{upcoming.length}</b>
+                  {t('Upcoming') + ' '}
+                  <b>{upcoming.length}</b>
                 </button>
               </div>
               <div className="feed-list">
@@ -569,7 +587,7 @@ export function App() {
                   <MissionCard key={m.id} m={m} now={now} onClick={() => open(m)} />
                 ))}
                 {!(feed === 'available' ? available : upcoming).length && (
-                  <p className="empty">Quiet in the district for now.</p>
+                  <p className="empty">{t('Quiet in the district for now.')}</p>
                 )}
               </div>
               <div className="feed-bottom">
@@ -578,13 +596,14 @@ export function App() {
                     <House size={17} />
                   </span>
                   <span>
-                    <strong>HOME BASE</strong>
-                    <small>Your crew’s corner of the world</small>
+                    <strong>{t('HOME BASE')}</strong>
+                    <small>{t('Your crew’s corner of the world')}</small>
                   </span>
                   <ChevronRight size={17} />
                 </button>
                 <NavLink to="/missions" className="journal-link">
-                  OPEN MISSION JOURNAL <ArrowRight size={15} />
+                  {t('OPEN MISSION JOURNAL') + ' '}
+                  <ArrowRight size={15} />
                 </NavLink>
               </div>
             </aside>
@@ -596,42 +615,43 @@ export function App() {
             <>
               <div className="page-head">
                 <div className="eyebrow">
-                  <i /> FIELD LOG
+                  <i />
+                  {' ' + t('FIELD LOG')}
                 </div>
                 <h1>
-                  MISSION <em>JOURNAL</em>
+                  {locale === 'ru' ? 'ЖУРНАЛ' : 'MISSION'} <em>{t('JOURNAL')}</em>
                 </h1>
-                <p>Choose what feels right today.</p>
+                <p>{t('Choose what feels right today.')}</p>
               </div>
               <div className="page-tabs">
                 {['Available', 'Active', 'Incoming', 'Upcoming', 'Sent', 'Completed', 'Archived'].map((s) => (
                   <button className={tab === s ? 'current' : ''} key={s} onClick={() => setTab(s)}>
-                    {s}
+                    {t(s)}
                   </button>
                 ))}
               </div>
               <div className="filters">
                 <select
-                  aria-label="Category filter"
+                  aria-label={t('Category filter')}
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                 >
-                  <option value="all">All categories</option>
+                  <option value="all">{t('All categories')}</option>
                   {Object.entries(categories).map(([k, v]) => (
                     <option key={k} value={k}>
-                      {v.label}
+                      {t(v.label)}
                     </option>
                   ))}
                 </select>
                 <select
-                  aria-label="Location filter"
+                  aria-label={t('Location filter')}
                   value={placeFilter}
                   onChange={(e) => setPlaceFilter(e.target.value)}
                 >
-                  <option value="all">All locations</option>
-                  <option value="anywhere">Anywhere</option>
-                  <option value="home">Home Base</option>
-                  <option value="map">On the map</option>
+                  <option value="all">{t('All locations')}</option>
+                  <option value="anywhere">{t('Anywhere')}</option>
+                  <option value="home">{t('Home Base')}</option>
+                  <option value="map">{t('On the map')}</option>
                 </select>
                 <label>
                   <input
@@ -639,7 +659,7 @@ export function App() {
                     checked={repeatFilter}
                     onChange={(e) => setRepeatFilter(e.target.checked)}
                   />{' '}
-                  Recurring only
+                  {t('Recurring only')}
                 </label>
               </div>
               <div className="page-grid">
@@ -647,24 +667,26 @@ export function App() {
                   <MissionCard key={m.id} m={m} now={now} onClick={() => open(m)} />
                 ))}
               </div>
-              {!journal.length && <p className="empty">Nothing on this frequency right now.</p>}
+              {!journal.length && <p className="empty">{t('Nothing on this frequency right now.')}</p>}
             </>
           )}
           {url.pathname === '/new' && (
             <>
               <div className="page-head">
                 <div className="eyebrow">
-                  <i /> MISSION CONTROL
+                  <i />
+                  {' ' + t('MISSION CONTROL')}
                 </div>
                 <h1>
-                  NEW <em>MISSION</em>
+                  {t('NEW') + ' '}
+                  <em>{t('MISSION')}</em>
                 </h1>
-                <p>Give yourself or your crew something to look forward to.</p>
+                <p>{t('Give yourself or your crew something to look forward to.')}</p>
               </div>
               <MissionForm
                 key={player.id}
                 draft={draft}
-                partner={other.name}
+                partner={t(other.name)}
                 favorites={game.favorites || []}
                 onSubmit={create}
                 onPick={(data) => {
@@ -678,12 +700,14 @@ export function App() {
             <>
               <div className="page-head">
                 <div className="eyebrow">
-                  <i /> CONTACTS
+                  <i />
+                  {' ' + t('CONTACTS')}
                 </div>
                 <h1>
-                  YOUR <em>CREW</em>
+                  {t('YOUR') + ' '}
+                  <em>{t('CREW')}</em>
                 </h1>
-                <p>Good company makes for a better adventure.</p>
+                <p>{t('Good company makes for a better adventure.')}</p>
               </div>
               <div className="page-grid">
                 {[
@@ -700,8 +724,8 @@ export function App() {
                   >
                     <Avatar id={p.id} />
                     <span>
-                      <strong>{p.name}</strong>
-                      <small>{p.title}</small>
+                      <strong>{t(p.name)}</strong>
+                      <small>{t(p.title)}</small>
                     </span>
                     <ChevronRight size={18} />
                   </button>
@@ -713,21 +737,28 @@ export function App() {
             <>
               <div className="page-head">
                 <div className="eyebrow">
-                  <i /> PLAYER PROGRESSION
+                  <i />
+                  {' ' + t('PLAYER PROGRESSION')}
                 </div>
                 <h1>
-                  STREET <em>REPUTATION</em>
+                  {t('STREET') + ' '}
+                  <em>{t('REPUTATION')}</em>
                 </h1>
-                <p>A record of the good things you’ve done.</p>
+                <p>{t('A record of the good things you’ve done.')}</p>
               </div>
               <div className="rep-summary">
                 <Avatar id={player.id} />
                 <div>
                   <strong>
-                    {player.name} · LEVEL {level}
+                    {t(player.name)}
+                    {' ' + t('· LEVEL') + ' '}
+                    {level}
                   </strong>
                   <small>
-                    {xp} lifetime XP · {250 - (xp % 250)} XP to next level
+                    {xp}
+                    {' ' + t('lifetime XP ·') + ' '}
+                    {250 - (xp % 250)}
+                    {' ' + t('XP to next level')}
                   </small>
                   <span className="xp-track">
                     <i style={{ width: (xp % 250) / 2.5 + '%' }} />
@@ -751,9 +782,14 @@ export function App() {
                       <div className="reputation-bar" key={id} style={tint(id as Category)}>
                         <CategoryIcon category={id as Category} />
                         <strong>
-                          {c.label} · LVL {levelFor(earned)}
+                          {t(c.label)}
+                          {' ' + t('· LVL') + ' '}
+                          {levelFor(earned)}
                         </strong>
-                        <small>{earned} XP</small>
+                        <small>
+                          {earned}
+                          {' ' + t('XP')}
+                        </small>
                         <span className="xp-track">
                           <i style={{ width: (earned % 250) / 2.5 + '%' }} />
                         </span>
@@ -761,7 +797,7 @@ export function App() {
                     )
                   })}
               </div>
-              <h2 className="subhead">ACHIEVEMENTS</h2>
+              <h2 className="subhead">{t('ACHIEVEMENTS')}</h2>
               <div className="page-grid">
                 {achievements.map((a) => {
                   const count = achievementCount(game, a)
@@ -769,8 +805,8 @@ export function App() {
                     <div className="achievement" key={a.id}>
                       {count >= a.goal ? <Trophy size={20} /> : <LockKeyhole size={18} />}
                       <span>
-                        <strong>{a.title}</strong>
-                        <small>{a.hint}</small>
+                        <strong>{t(a.title)}</strong>
+                        <small>{t(a.hint)}</small>
                       </span>
                       <b>
                         {Math.min(count, a.goal)}/{a.goal}
@@ -781,7 +817,7 @@ export function App() {
               </div>
               {game.awards.some((award) => award.player === player.id) && (
                 <>
-                  <h2 className="subhead">XP HISTORY</h2>
+                  <h2 className="subhead">{t('XP HISTORY')}</h2>
                   <div className="page-grid">
                     {game.awards
                       .filter((award) => award.player === player.id)
@@ -791,10 +827,15 @@ export function App() {
                         <div className="achievement" key={award.id} style={tint(award.category)}>
                           <CategoryIcon category={award.category} />
                           <span>
-                            <strong>{game.missions.find((m) => m.id === award.mission)?.title || 'Mission'}</strong>
-                            <small>{categories[award.category].label}</small>
+                            <strong>
+                              {missions.find((m) => m.id === award.mission)?.title || t('Mission')}
+                            </strong>
+                            <small>{t(categories[award.category].label)}</small>
                           </span>
-                          <b>+{award.xp} XP</b>
+                          <b>
+                            +{award.xp}
+                            {' ' + t('XP')}
+                          </b>
                         </div>
                       ))}
                   </div>
@@ -804,12 +845,12 @@ export function App() {
           )}
           {!nav.some((n) => n.path === url.pathname) && (
             <NavLink to="/" className="button">
-              Return to the world
+              {t('Return to the world')}
             </NavLink>
           )}
         </main>
       )}
-      <nav className="nav" aria-label="Primary navigation">
+      <nav className="nav" aria-label={t('Primary navigation')}>
         {nav.map((n) => (
           <NavLink
             key={n.path}
@@ -825,7 +866,7 @@ export function App() {
             <span>
               <n.icon size={19} />
             </span>
-            {n.label}
+            {t(n.label)}
           </NavLink>
         ))}
       </nav>
@@ -838,9 +879,9 @@ export function App() {
               </span>
               <div className="eyebrow">
                 {stateOf(mission) === 'incoming'
-                  ? 'INCOMING TRANSMISSION'
-                  : categories[mission.category].label}{' '}
-                / {stateOf(mission)}
+                  ? t('INCOMING TRANSMISSION')
+                  : t(categories[mission.category].label)}{' '}
+                / {t(stateOf(mission))}
               </div>
               <h2>{mission.title}</h2>
               <p>{mission.description}</p>
@@ -849,30 +890,39 @@ export function App() {
                   <Avatar id={mission.contact} />
                   <span>
                     {mission.contact === 'boss'
-                      ? 'The Boss · Fictional transmission'
-                      : players.find((p) => p.id === mission.contact)?.name}
+                      ? t('The Boss · Fictional transmission')
+                      : t(players.find((p) => p.id === mission.contact)?.name || '')}
                   </span>
                 </div>
               )}
               <div className="mission-meta">
                 <span>
-                  <MapPin size={14} /> {loc(mission)}
+                  <MapPin size={14} /> {loc(mission, t)}
                 </span>
-                <strong>+{mission.xp} XP</strong>
+                <strong>
+                  +{mission.xp}
+                  {' ' + t('XP')}
+                </strong>
               </div>
               {mission.release && stateOf(mission) === 'upcoming' && (
                 <p className="date">
-                  <Clock3 size={14} /> Releases {dateLabel(mission.release)}
+                  <Clock3 size={14} />
+                  {' ' + t('Releases') + ' '}
+                  {dateLabel(mission.release, locale)}
                 </p>
               )}
               {mission.preferred && (
                 <p className="date">
-                  <Clock3 size={14} /> Suggested {dateLabel(mission.preferred)}
+                  <Clock3 size={14} />
+                  {' ' + t('Suggested') + ' '}
+                  {dateLabel(mission.preferred, locale)}
                 </p>
               )}
               {mission.deadline && (
                 <p className="date">
-                  <Clock3 size={14} /> Closes {dateLabel(mission.deadline)}
+                  <Clock3 size={14} />
+                  {' ' + t('Closes') + ' '}
+                  {dateLabel(mission.deadline, locale)}
                 </p>
               )}
               {mission.objectives?.map((o, index) => (
@@ -907,18 +957,20 @@ export function App() {
               ))}
               {mission.rule === 'all' && (
                 <p className="date">
-                  <Users size={15} /> {mission.done?.length || 0} of {mission.assigned.length} crew
-                  contributions
+                  <Users size={15} /> {mission.done?.length || 0}
+                  {' ' + t('of') + ' '}
+                  {mission.assigned.length}
+                  {' ' + t('crew contributions')}
                 </p>
               )}
               <div className="dialog-actions">
                 {mission.assigned.includes(player.id) && stateOf(mission) === 'incoming' && (
                   <>
                     <button className="button primary" onClick={() => action(mission, 'accept')}>
-                      Accept mission
+                      {t('Accept mission')}
                     </button>
                     <button className="button" onClick={() => action(mission, 'decline')}>
-                      Decline
+                      {t('Decline')}
                     </button>
                   </>
                 )}
@@ -931,10 +983,12 @@ export function App() {
                         disabled={mission.objectives?.some((o) => !o.checked)}
                         onClick={() => action(mission, 'complete')}
                       >
-                        <CircleCheck size={17} /> Complete mission
+                        <CircleCheck size={17} />
+                        {' ' + t('Complete mission')}
                       </button>
                       <button className="button" onClick={() => action(mission, 'track')}>
-                        <Crosshair size={16} /> Track
+                        <Crosshair size={16} />
+                        {' ' + t('Track')}
                       </button>
                     </>
                   )}
@@ -947,17 +1001,18 @@ export function App() {
                       navigate('/')
                     }}
                   >
-                    <MapPin size={15} /> Locate
+                    <MapPin size={15} />
+                    {' ' + t('Locate')}
                   </button>
                 )}
                 {mission.owner === player.id && !terminal.includes(stateOf(mission)) && (
                   <button className="button" onClick={() => action(mission, 'cancel')}>
-                    Cancel mission
+                    {t('Cancel mission')}
                   </button>
                 )}
                 {terminal.includes(stateOf(mission)) && stateOf(mission) !== 'archived' && (
                   <button className="button" onClick={() => action(mission, 'archive')}>
-                    Archive
+                    {t('Archive')}
                   </button>
                 )}
               </div>
@@ -969,22 +1024,23 @@ export function App() {
             key={panel}
             title={
               panel === 'inbox'
-                ? 'Incoming missions'
+                ? t('Incoming missions')
                 : panel === 'home'
-                  ? 'Home Base'
+                  ? t('Home Base')
                   : panel === 'contacts'
-                    ? 'Contact'
-                    : 'Settings'
+                    ? t('Contact')
+                    : t('Settings')
             }
             onClose={() => setPanel(undefined)}
           >
             {panel === 'home' && (
               <>
                 <div className="eyebrow">
-                  <House size={15} /> SAFEHOUSE
+                  <House size={15} />
+                  {' ' + t('SAFEHOUSE')}
                 </div>
-                <h2>HOME BASE</h2>
-                <p>A place to recharge, play and check in with The Boss.</p>
+                <h2>{t('HOME BASE')}</h2>
+                <p>{t('A place to recharge, play and check in with The Boss.')}</p>
                 <div className="dialog-list">
                   {available
                     .filter((m) => m.place !== 'map')
@@ -997,29 +1053,34 @@ export function App() {
             {panel === 'inbox' && (
               <>
                 <div className="eyebrow">
-                  <Bell size={15} /> TRANSMISSIONS
+                  <Bell size={15} />
+                  {' ' + t('TRANSMISSIONS')}
                 </div>
-                <h2>INCOMING</h2>
+                <h2>{t('INCOMING')}</h2>
                 <div className="dialog-list">
                   {incoming.map((m) => (
                     <MissionCard key={m.id} m={m} now={now} onClick={() => open(m)} />
                   ))}
-                  {!incoming.length && <p>No incoming requests.</p>}
+                  {!incoming.length && <p>{t('No incoming requests.')}</p>}
                 </div>
               </>
             )}
             {panel === 'contacts' && (
               <>
                 <Avatar id={contact} />
-                <div className="eyebrow">CREW CONTACT</div>
-                <h2>{contact === 'boss' ? 'THE BOSS' : players.find((p) => p.id === contact)?.name}</h2>
+                <div className="eyebrow">{t('CREW CONTACT')}</div>
+                <h2>
+                  {contact === 'boss' ? t('THE BOSS') : t(players.find((p) => p.id === contact)?.name || '')}
+                </h2>
                 <p>
                   {contact === 'boss'
-                    ? 'Household crime syndicate leader. Conditionally satisfied.'
-                    : players.find((p) => p.id === contact)?.title}
+                    ? t('Household crime syndicate leader. Conditionally satisfied.')
+                    : t(players.find((p) => p.id === contact)?.title || '')}
                 </p>
                 <p>
-                  {contactXP} contact XP{contact === 'boss' ? ' · ' + petTitle(contactXP) : ''}
+                  {contactXP}
+                  {' ' + t('contact XP')}
+                  {contact === 'boss' ? ' · ' + t(petTitle(contactXP)) : ''}
                 </p>
                 <div className="dialog-list">
                   {missions
@@ -1045,20 +1106,30 @@ export function App() {
                     navigate('/new')
                   }}
                 >
-                  New mission
+                  {t('New mission')}
                 </button>
               </>
             )}
             {panel === 'settings' && (
               <>
                 <div className="eyebrow">
-                  <Settings2 size={15} /> GAME OPTIONS
+                  <Settings2 size={15} />
+                  {' ' + t('GAME OPTIONS')}
                 </div>
-                <h2>SETTINGS</h2>
+                <h2>{t('SETTINGS')}</h2>
                 <button className="button" onClick={switchPlayer}>
-                  <ArrowDownUp size={16} /> Switch to {other.name}
+                  <ArrowDownUp size={16} />
+                  {' ' + t('Switch to') + ' '}
+                  {t(other.name)}
                 </button>
                 <div className="options">
+                  <label>
+                    {t('Language')}
+                    <select value={locale} onChange={(e) => setLocale(e.target.value === 'ru' ? 'ru' : 'en')}>
+                      <option value="en">English</option>
+                      <option value="ru">Русский</option>
+                    </select>
+                  </label>
                   {(['sound', 'vibration', 'announcements', 'random', 'paused'] as const).map((k) => (
                     <label key={k}>
                       <input
@@ -1067,36 +1138,36 @@ export function App() {
                         onChange={(e) => pref(k, e.target.checked)}
                       />
                       {k === 'paused'
-                        ? 'Pause optional gameplay'
+                        ? t('Pause optional gameplay')
                         : k === 'sound'
-                          ? 'Sound effects'
+                          ? t('Sound effects')
                           : k === 'random'
-                            ? 'Optional world events'
+                            ? t('Optional world events')
                             : k === 'announcements'
-                              ? 'Mission announcements'
-                              : 'Vibration'}
+                              ? t('Mission announcements')
+                              : t('Vibration')}
                     </label>
                   ))}
                   <label>
-                    Animation intensity
+                    {t('Animation intensity')}
                     <select
                       value={game.settings.intensity}
                       onChange={(e) => pref('intensity', e.target.value as 'low' | 'full')}
                     >
-                      <option value="full">Cinematic</option>
-                      <option value="low">Compact</option>
+                      <option value="full">{t('Cinematic')}</option>
+                      <option value="low">{t('Compact')}</option>
                     </select>
                   </label>
                   <label>
-                    Quiet hours{' '}
+                    {t('Quiet hours')}{' '}
                     <input
-                      aria-label="Quiet hours start"
+                      aria-label={t('Quiet hours start')}
                       type="time"
                       value={game.settings.quietFrom}
                       onChange={(e) => pref('quietFrom', e.target.value)}
                     />
                     <input
-                      aria-label="Quiet hours end"
+                      aria-label={t('Quiet hours end')}
                       type="time"
                       value={game.settings.quietTo}
                       onChange={(e) => pref('quietTo', e.target.value)}
@@ -1105,10 +1176,11 @@ export function App() {
                 </div>
                 <div className="demo-clock">
                   <div className="eyebrow">
-                    <Clock3 size={13} /> DEMO CLOCK
+                    <Clock3 size={13} />
+                    {' ' + t('DEMO CLOCK')}
                   </div>
                   <input
-                    aria-label="Demo date and time"
+                    aria-label={t('Demo date and time')}
                     type="datetime-local"
                     value={new Date(+now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
                     onChange={(e) => {
@@ -1120,16 +1192,16 @@ export function App() {
                   />
                   <div className="dialog-actions">
                     <button className="button" onClick={() => clockShift(60)}>
-                      +1 hour
+                      {t('+1 hour')}
                     </button>
                     <button className="button" onClick={() => clockShift(1440)}>
-                      +1 day
+                      {t('+1 day')}
                     </button>
                     <button className="button" onClick={() => clockShift(10080)}>
-                      +1 week
+                      {t('+1 week')}
                     </button>
                     <button className="button" onClick={() => update((g) => ({ ...g, clock: undefined }))}>
-                      Live time
+                      {t('Live time')}
                     </button>
                   </div>
                 </div>
@@ -1148,13 +1220,13 @@ export function App() {
           >
             <button
               className="close icon-button"
-              aria-label="Dismiss transmission"
+              aria-label={t('Dismiss transmission')}
               onClick={() => dismiss(waiting.id)}
             >
               <X size={17} />
             </button>
             <Avatar id={waiting.contact || waiting.owner} />
-            <div className="eyebrow">INCOMING TRANSMISSION</div>
+            <div className="eyebrow">{t('INCOMING TRANSMISSION')}</div>
             <h3>{waiting.title}</h3>
             <p>{waiting.description}</p>
             <div className="dialog-actions">
@@ -1166,7 +1238,7 @@ export function App() {
                     action(waiting, 'accept')
                   }}
                 >
-                  Accept
+                  {t('Accept')}
                 </button>
               )}
               <button
@@ -1176,7 +1248,7 @@ export function App() {
                   open(waiting)
                 }}
               >
-                View details
+                {t('View details')}
               </button>
               {stateOf(waiting) === 'incoming' && (
                 <button
@@ -1186,7 +1258,7 @@ export function App() {
                     action(waiting, 'decline')
                   }}
                 >
-                  Decline
+                  {t('Decline')}
                 </button>
               )}
             </div>
@@ -1195,7 +1267,7 @@ export function App() {
         {celebrate && (
           <Modal
             key="celebrate"
-            title="Mission passed"
+            title={t('Mission passed')}
             extra="celebrate"
             onClose={() => setCelebrate(undefined)}
           >
@@ -1211,18 +1283,19 @@ export function App() {
               <Sparkles size={42} />
               <div className="eyebrow">
                 {celebrate.level
-                  ? 'LEVEL UP'
+                  ? t('LEVEL UP')
                   : celebrate.m.kind === 'coop'
-                    ? 'CREW VICTORY'
-                    : 'OBJECTIVE COMPLETE'}
+                    ? t('CREW VICTORY')
+                    : t('OBJECTIVE COMPLETE')}
               </div>
               <h2>
-                MISSION
+                {t('MISSION')}
                 <br />
-                PASSED
+                {t('PASSED')}
               </h2>
               <strong>
-                +{celebrate.xp} {categories[celebrate.m.category].label.toUpperCase()} XP
+                +{celebrate.xp} {t(categories[celebrate.m.category].label).toLocaleUpperCase(locale)}
+                {' ' + t('XP')}
               </strong>
               <motion.span className="xp-track">
                 <motion.i
@@ -1231,14 +1304,17 @@ export function App() {
                   transition={{ duration: reduced ? 0 : 1 }}
                 />
               </motion.span>
-              <p>{celebrate.m.category === 'pet' ? 'The Boss approves.' : celebrate.m.title}</p>
+              <p>{celebrate.m.category === 'pet' ? t('The Boss approves.') : celebrate.m.title}</p>
               {celebrate.unlock.map((title) => (
                 <p key={title}>
-                  <Trophy size={14} /> Unlocked · {title}
+                  <Trophy size={14} />
+                  {' ' + t('Unlocked ·') + ' '}
+                  {t(title)}
                 </p>
               ))}
               <button className="button primary" onClick={() => setCelebrate(undefined)}>
-                Back to the world <ArrowRight size={16} />
+                {t('Back to the world') + ' '}
+                <ArrowRight size={16} />
               </button>
             </div>
           </Modal>
