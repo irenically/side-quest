@@ -7,7 +7,8 @@ import { useLocale } from './locale'
 import { clearInvitation, parseInvitation } from './invitations'
 import { authenticate, liveClient, type AuthCode } from './liveClient'
 import {
-  addCat,
+  savePet,
+  deletePet,
   createCrew,
   createLiveMission,
   inviteToCrew,
@@ -17,9 +18,10 @@ import {
   loadCrew,
   loadLiveWorld,
   savePreferences,
+  saveHomeBase,
   saveLiveProfile,
   type Crew,
-  type NewPet,
+  type PetEdit,
   type Pet,
   type Player,
   type ProfileEdit,
@@ -30,6 +32,8 @@ export type LiveAccess = {
   game: Game
   players: Player[]
   pets: Pet[]
+  homeBase?: [number, number]
+  saveBase: (point: [number, number]) => Promise<void>
   crew: Crew
   update: (fn: (game: Game) => Game) => Game
   refresh: () => void
@@ -37,7 +41,8 @@ export type LiveAccess = {
   createMission: (mission: Mission, saveLocation: boolean) => Promise<void>
   objective: (id: string, index: number, checked: boolean) => Promise<void>
   invite: () => Promise<string>
-  addCat: (pet: NewPet) => Promise<void>
+  savePet: (pet: PetEdit, current?: Pet) => Promise<void>
+  deletePet: (id: string) => Promise<void>
   saveProfile: (edit: ProfileEdit) => Promise<void>
   signOut: () => Promise<void>
 }
@@ -325,6 +330,11 @@ function GameSession({ client, user, crew }: { client: SupabaseClient; user: str
         { event: '*', schema: 'public', table: 'pets', filter: 'crew_id=eq.' + crew.id },
         refresh,
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'saved_locations', filter: 'crew_id=eq.' + crew.id },
+        refresh,
+      )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mission_objectives' }, refresh)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, refresh)
       .on(
@@ -374,8 +384,29 @@ function GameSession({ client, user, crew }: { client: SupabaseClient; user: str
       await reload()
     },
     invite: () => inviteToCrew(client, crew.id),
-    async addCat(pet) {
-      await addCat(client, crew.id, pet)
+    async saveBase(point) {
+      await saveHomeBase(client, crew.id, point)
+      cache.setQueryData<typeof query.data>(key, (current) => current && { ...current, homeBase: point })
+      refresh()
+    },
+    async savePet(pet, current) {
+      await savePet(client, crew.id, pet, current)
+      refresh()
+    },
+    async deletePet(id) {
+      await deletePet(client, crew.id, id)
+      cache.setQueryData<typeof query.data>(
+        key,
+        (current) =>
+          current && {
+            ...current,
+            pets: current.pets.filter((pet) => pet.id !== id),
+            game: {
+              ...current.game,
+              missions: current.game.missions.map((m) => (m.petId === id ? { ...m, petId: undefined } : m)),
+            },
+          },
+      )
       refresh()
     },
     async saveProfile(edit) {

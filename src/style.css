@@ -1773,3 +1773,41 @@ input[type='checkbox'] {
   background: #3b2930;
   color: #ffbd72;
 }
+
+.map-unavailable {
+  z-index: 4;
+  padding-inline: 18px;
+}
+
+.map-unavailable button,
+.map-pick button {
+  margin-top: 6px;
+}
+
+.map-pick {
+  display: grid;
+  justify-items: start;
+}
+
+.base-picker-actions {
+  position: absolute;
+  z-index: 5;
+  left: 20px;
+  bottom: 10px;
+  display: flex;
+  gap: 6px;
+}
+
+.base-draft-pin {
+  pointer-events: none;
+}
+
+.contact-delete {
+  border-top: 1px solid #62364a;
+  padding-top: 10px;
+}
+
+.button.danger {
+  border-color: #8d465d;
+  color: #ffabc3;
+}

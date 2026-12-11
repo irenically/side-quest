@@ -205,4 +205,64 @@ await assert.rejects(scalar(createPetMission, [crew, third, cat, 'pet']))
 const otherCrew = await scalar("select public.create_crew('Independent household')")
 await assert.rejects(scalar(createPetMission, [otherCrew, third, cat, 'pet']))
 console.log('Pet profiles and mission links verified for crew members and outsiders.')
+await p.exec('reset role')
+for (const migration of ['20261211051026_crew_home_base.sql', '20261211051238_npc_pet_portraits.sql']) {
+  await p.exec(readFileSync(new URL('../supabase/migrations/' + migration, import.meta.url), 'utf8'))
+}
+
+await as(nova)
+const saveBase = 'select public.sq_save_home_base($1,$2,$3)'
+await scalar(saveBase, [crew, 48.85, 2.35])
+await as(jax)
+assert.equal(
+  await scalar('select longitude from public.saved_locations where home_base and crew_id=$1', [crew]),
+  2.35,
+)
+await scalar(saveBase, [crew, 40.71, -74])
+assert.equal(
+  await scalar('select count(*) from public.saved_locations where home_base and crew_id=$1', [crew]),
+  1,
+)
+const portrait = crew + '/' + cat + '/a0000000-0000-4000-8000-000000000012.jpg'
+const addPortrait = "insert into storage.objects values('side-quest-pet-portraits',$1)"
+await p.query(addPortrait, [portrait])
+await p.query("update public.pets set npc_role='The Inspector',avatar_path=$2 where id=$1", [cat, portrait])
+await scalar('select public.sq_set_objective($1,1,true)', [petMission])
+assert.equal(await scalar("select public.mission_action($1,'complete')", [petMission]), 'completed')
+await as(third)
+await assert.rejects(scalar(saveBase, [crew, 20, 20]))
+assert.equal(
+  await scalar('select count(*) from public.saved_locations where home_base and crew_id=$1', [crew]),
+  0,
+)
+await scalar(saveBase, [otherCrew, 20, 20])
+assert.equal(await scalar('select count(*) from storage.objects where name=$1', [portrait]), 0)
+await assert.rejects(p.query(addPortrait, [portrait]))
+await p.query('delete from public.pets where id=$1', [cat])
+await as(nova)
+assert.equal(
+  await scalar('select latitude from public.saved_locations where home_base and crew_id=$1', [crew]),
+  40.71,
+)
+assert.equal(await scalar('select count(*) from storage.objects where name=$1', [portrait]), 1)
+assert.equal(await scalar('select npc_role from public.pets where id=$1', [cat]), 'The Inspector')
+await p.query('delete from public.pets where id=$1', [cat])
+await p.query('delete from storage.objects where name=$1', [portrait])
+await as(jax)
+assert.equal(await scalar('select count(*) from public.pets where id=$1', [cat]), 0)
+assert.equal(await scalar('select pet_id from public.mission_instances where id=$1', [petMission]), null)
+assert.equal(
+  await scalar('select state from public.mission_instances where id=$1', [petMission]),
+  'completed',
+)
+assert.equal(
+  await scalar('select amount from public.xp_transactions where mission_id=$1 and player_id=$2', [
+    petMission,
+    jax,
+  ]),
+  60,
+)
+console.log(
+  'Crew-wide Home Base, private portraits, and pet deletion with preserved mission history verified.',
+)
 await p.close()

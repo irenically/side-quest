@@ -39,6 +39,9 @@ interface Props {
   now: Date
   selected?: string
   camera?: [number, number]
+  homeBase?: [number, number]
+  basePicking?: boolean
+  baseDraft?: [number, number]
   onSelect: (m: Mission) => void
   onHome: () => void
   picking: boolean
@@ -62,6 +65,9 @@ export function WorldMap({
   now,
   selected,
   camera,
+  homeBase,
+  basePicking,
+  baseDraft,
   onSelect,
   onHome,
   picking,
@@ -71,13 +77,16 @@ export function WorldMap({
   const container = useRef<HTMLDivElement>(null)
   const holder = useRef<HTMLDivElement>(null)
   const map = useRef<maplibre.Map | null>(null)
-  const current = useRef({ picking, onPick })
-  current.current = { picking, onPick }
+  const current = useRef({ picking, onPick, homeBase, camera })
+  current.current = { picking, onPick, homeBase, camera }
+  const interacted = useRef(false)
   const reduce = useReducedMotion()
   const [preference, setPreference] = useState(preferredMap)
   const [online, setOnline] = useState(navigator.onLine)
   const [tileError, setTileError] = useState(false)
-  const real = preference === 'real' && online && !tileError
+  const real = !demo || (preference === 'real' && online && !tileError)
+  const [attempt, setAttempt] = useState(0)
+  const unavailable = !demo && (!online || tileError)
   const views = useRef<Partial<Record<'real' | 'demo', { center: maplibre.LngLatLike; zoom: number }>>>({})
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState(false)
@@ -101,6 +110,7 @@ export function WorldMap({
   }
 
   const locate = () => {
+    interacted.current = true
     if (locating) return
     if (!online) {
       setLocationError('Connect to the internet to show your location on the real map.')
@@ -122,6 +132,7 @@ export function WorldMap({
         setPosition(point)
         setPreference('real')
         setTileError(false)
+        if (!demo && tileError) setAttempt((value) => value + 1)
       },
       (failure) => {
         if (request !== locationRequest.current) return
@@ -138,9 +149,39 @@ export function WorldMap({
     )
   }
 
-  const centerOnMiami = () => {
+  useEffect(() => {
+    if (demo || !navigator.permissions || !navigator.geolocation) return
+    let cancelled = false
+    const request = locationRequest.current
+    void navigator.permissions
+      .query({ name: 'geolocation' })
+      .then(({ state }) => {
+        if (cancelled || interacted.current || state !== 'granted') return
+        navigator.geolocation.getCurrentPosition(
+          ({ coords }) => {
+            if (cancelled || request !== locationRequest.current) return
+            pendingCenter.current = !interacted.current && !current.current.camera
+            setPosition([coords.longitude, coords.latitude])
+          },
+          () => {},
+          { enableHighAccuracy: false, maximumAge: 30000, timeout: 7000 },
+        )
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [demo])
+
+  const centerOnBase = () => {
+    interacted.current = true
     cancelLocate()
-    map.current?.flyTo({ center, zoom: defaultZoom(), duration: reduce ? 0 : 500 })
+    const point = demo ? center : homeBase
+    if (!point) {
+      onHome()
+      return
+    }
+    map.current?.flyTo({ center: point, zoom: demo ? defaultZoom() : 15, duration: reduce ? 0 : 500 })
   }
   useEffect(() => {
     const sync = () => {
@@ -166,21 +207,24 @@ export function WorldMap({
     }
   }
   useEffect(() => {
-    if (!container.current) return
     setLoaded(false)
+    if (!container.current || (!demo && !online)) return
     setError(false)
     const minZoom = real ? 2 : 10
     const maxZoom = real ? 19 : 17
     const mode = real ? 'real' : 'demo'
     const savedView = views.current[mode]
+    const base = current.current.homeBase
+    const defaultCenter: [number, number] = demo ? center : (base ?? [0, 20])
+    const initialZoom = demo ? defaultZoom() : base ? 15 : 2
     let initialLoad = true
     let world: maplibre.Map
     try {
       world = new maplibre.Map({
         container: container.current,
         style: real ? customStyle || realMapStyle(locale) : mapStyle,
-        center: savedView?.center ?? center,
-        zoom: savedView?.zoom ?? defaultZoom(),
+        center: savedView?.center ?? defaultCenter,
+        zoom: savedView?.zoom ?? initialZoom,
         minZoom,
         maxZoom,
         attributionControl: { compact: false },
@@ -199,14 +243,21 @@ export function WorldMap({
       window.clearTimeout(deadline)
       setLoaded(true)
       setError(false)
+      if (!demo) setTileError(false)
     })
     world.on('error', () => {
       if (real) {
         if (initialLoad) setTileError(true)
       } else if (!world.isStyleLoaded()) setError(true)
     })
+    world.on('movestart', (event) => {
+      if (event.originalEvent) interacted.current = true
+    })
     world.on('click', (e) => {
-      if (current.current.picking) current.current.onPick([e.lngLat.lng, e.lngLat.lat])
+      interacted.current = true
+      if (!current.current.picking) return
+      const point = e.lngLat.wrap()
+      current.current.onPick([point.lng, point.lat])
     })
     const resize = new ResizeObserver(() => world.resize())
     resize.observe(container.current)
@@ -217,7 +268,7 @@ export function WorldMap({
       world.remove()
       map.current = null
     }
-  }, [real, locale])
+  }, [real, locale, demo, online, attempt])
   useEffect(() => {
     const world = map.current
     if (!pendingCenter.current || !real || !loaded || !world || !position) return
@@ -281,7 +332,16 @@ export function WorldMap({
         s + ' ' + (m.deadline ? 'timed ' : '') + (selected === m.id ? 'selected' : ''),
       )
     }
-    if (demo) add(home, t('Home Base'), '#ffbd72', <House size={17} />, onHome, 'home-pin')
+    const base = demo ? home : homeBase
+    if (base && !baseDraft) add(base, t('Home Base'), '#ffbd72', <House size={17} />, onHome, 'home-pin')
+    if (baseDraft) {
+      const pin = document.createElement('span')
+      pin.className = 'pin home-pin base-draft-pin'
+      pin.style.setProperty('--accent', '#ffbd72')
+      const root = createRoot(pin)
+      root.render(<House size={17} />)
+      marker(baseDraft, pin, root)
+    }
     if (!real && demo) {
       const p = document.createElement('span')
       p.className = 'player-dot'
@@ -294,7 +354,7 @@ export function WorldMap({
         if (root) queueMicrotask(() => root.unmount())
       })
     }
-  }, [demo, loaded, missions, now, selected, onSelect, onHome, picking, real, t])
+  }, [demo, loaded, missions, now, selected, onSelect, onHome, picking, real, t, homeBase, baseDraft])
   useEffect(() => {
     const world = map.current
     if (!loaded || !real || !world || !position) return
@@ -308,13 +368,16 @@ export function WorldMap({
       marker.remove()
     }
   }, [loaded, position, real, t])
+  const referencePoint = position ?? homeBase
+  const referenceLng = referencePoint?.[0]
+  const referenceLat = referencePoint?.[1]
   useEffect(() => {
     const world = map.current
-    if (!loaded || !real || !world || !position) {
+    if (!loaded || !real || !world || referenceLng === undefined || referenceLat === undefined) {
       setNearby(false)
       return
     }
-    const playerPosition = maplibre.LngLat.convert(position)
+    const playerPosition = new maplibre.LngLat(referenceLng, referenceLat)
     const isNearby = () => world.getZoom() >= 12 && world.getCenter().distanceTo(playerPosition) < 3000
     const source = world.getSource<maplibre.VectorTileSource>(mapTileSourceId)
     const request = new AbortController()
@@ -353,7 +416,7 @@ export function WorldMap({
       world.off('moveend', updateNearby)
       world.off('idle', readPlace)
     }
-  }, [loaded, locale, position, real])
+  }, [loaded, locale, referenceLng, referenceLat, real])
 
   return (
     <div
@@ -388,19 +451,21 @@ export function WorldMap({
         <p className={placeSubtitle ? 'world-place-district' : undefined}>
           {placeSubtitle || t('Every street has a story.')}
         </p>
-        <button
-          type="button"
-          className="map-mode"
-          disabled={!online}
-          onClick={toggleMap}
-          aria-label={t(real ? 'Show demo map' : 'Show real map')}
-          title={t(real ? 'Show demo map' : 'Show real map')}
-        >
-          <Layers2 size={13} />
-          {t(real ? 'Real map' : tileError || !online ? 'Offline map' : 'Demo map')}
-        </button>
+        {demo && (
+          <button
+            type="button"
+            className="map-mode"
+            disabled={!online}
+            onClick={toggleMap}
+            aria-label={t(real ? 'Show demo map' : 'Show real map')}
+            title={t(real ? 'Show demo map' : 'Show real map')}
+          >
+            <Layers2 size={13} />
+            {t(real ? 'Real map' : tileError || !online ? 'Offline map' : 'Demo map')}
+          </button>
+        )}
       </div>
-      {(locating || locationError || (tileError && position)) && (
+      {(locating || locationError || (demo && tileError && position)) && (
         <div className="map-location-message" role="status">
           {t(
             locating
@@ -437,11 +502,11 @@ export function WorldMap({
         </button>
         <button
           type="button"
-          aria-label={t('Center on Miami')}
-          title={t('Center on Miami')}
-          onClick={centerOnMiami}
+          aria-label={t(demo ? 'Center on Miami' : homeBase ? 'Center on Home Base' : 'Set Home Base')}
+          title={t(demo ? 'Center on Miami' : homeBase ? 'Center on Home Base' : 'Set Home Base')}
+          onClick={centerOnBase}
         >
-          <MapPin size={18} />
+          {demo ? <MapPin size={18} /> : <House size={18} />}
         </button>
         <button
           aria-label={t(expanded ? 'Exit expanded map' : 'Expand map')}
@@ -450,7 +515,45 @@ export function WorldMap({
           <Expand size={16} />
         </button>
       </div>
-      {picking && <div className="map-pick">{t('Select a location on the map')}</div>}
+      {unavailable && (
+        <div className="map-error map-unavailable" role="status">
+          <p>
+            {t(online ? 'The real map could not load.' : 'Connect to the internet to load the real map.')}
+          </p>
+          {online && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setTileError(false)
+                setAttempt((value) => value + 1)
+              }}
+            >
+              {t('Retry map')}
+            </button>
+          )}
+        </div>
+      )}
+      {picking && loaded && !unavailable && (
+        <div className="map-pick">
+          {t(basePicking ? 'Tap the map to place your crew base' : 'Select a location on the map')}
+          {basePicking && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                const point = map.current?.getCenter().wrap()
+                if (point) {
+                  interacted.current = true
+                  onPick([point.lng, point.lat])
+                }
+              }}
+            >
+              {t('Use map center')}
+            </button>
+          )}
+        </div>
+      )}
       <div className="map-legend">
         <span className="legend-title">{t('MAP KEY')}</span>
         {Object.entries(categories).map(([id, c]) => (

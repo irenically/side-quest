@@ -10,7 +10,6 @@ import {
   ChevronDown,
   ChevronRight,
   CircleCheck,
-  Cat,
   PawPrint,
   Clock3,
   Crosshair,
@@ -53,7 +52,7 @@ import { localizeMission, useLocale } from './locale'
 import { useWorld } from './storage'
 import type { LiveAccess } from './LiveApp'
 import { Avatar } from './Avatar'
-import { CatEditor } from './CatEditor'
+import { PetEditor, PetPortrait, petSpeciesLabel } from './PetEditor'
 import { invitationLink } from './invitations'
 import { ProfileEditor } from './ProfileEditor'
 import { MissionForm, type Draft } from './MissionForm'
@@ -233,7 +232,9 @@ export function App(
   const navigate = useNavigate()
   const url = useLocation()
   const [selected, setSelected] = useState<string>()
-  const [panel, setPanel] = useState<'settings' | 'home' | 'inbox' | 'contacts' | 'profile' | 'cat'>()
+  const [panel, setPanel] = useState<
+    'settings' | 'home' | 'inbox' | 'contacts' | 'profile' | 'pet' | 'edit-pet'
+  >()
   const [contact, setContact] = useState('boss')
   const [feed, setFeed] = useState<'available' | 'upcoming'>('available')
   const [tab, setTab] = useState('Available')
@@ -241,7 +242,10 @@ export function App(
   const [placeFilter, setPlaceFilter] = useState('all')
   const [repeatFilter, setRepeatFilter] = useState(false)
   const [draft, setDraft] = useState<Partial<Draft>>(emptyDraft)
-  const [picking, setPicking] = useState(false)
+  const [missionPicking, setPicking] = useState(false)
+  const [basePicking, setBasePicking] = useState(false)
+  const [baseDraft, setBaseDraft] = useState<[number, number]>()
+  const picking = missionPicking || basePicking
   const [camera, setCamera] = useState<[number, number]>()
   const [celebrate, setCelebrate] = useState<{ m: Mission; xp: number; level: boolean; unlock: string[] }>()
   const [toast, setToast] = useState('')
@@ -263,6 +267,26 @@ export function App(
   const other = players.find((p) => p.id !== game.player)
   const [busy, setBusy] = useState(false)
   const [inviteUrl, setInviteUrl] = useState('')
+  const startBasePicker = () => {
+    setPanel(undefined)
+    setCamera(undefined)
+    setBaseDraft(undefined)
+    setBasePicking(true)
+  }
+  const saveBase = async () => {
+    if (!live || !baseDraft || busy) return
+    setBusy(true)
+    try {
+      await live.saveBase(baseDraft)
+      setBasePicking(false)
+      setBaseDraft(undefined)
+      setToast(t('Home Base saved.'))
+    } catch {
+      setToast(t('Could not save Home Base.'))
+    } finally {
+      setBusy(false)
+    }
+  }
   const toggleObjective = async (mission: Mission, index: number, checked: boolean) => {
     if (busy) return
     if (live) {
@@ -313,6 +337,7 @@ export function App(
   const incoming = available.filter((m) => stateOf(m) === 'incoming')
   const tracked = available.find((m) => m.id === game.tracking[player.id])
   const mission = missions.find((m) => m.id === selected)
+  const missionPet = live?.pets.find((pet) => pet.id === mission?.petId)
   const waiting = missions.find((m) => m.id === announcement)
   const world = url.pathname === '/' || picking
   const localTime = stamp(now)
@@ -525,7 +550,14 @@ export function App(
       }
     >
       <header className="topbar">
-        <NavLink to="/" className="brand" onClick={() => setPicking(false)}>
+        <NavLink
+          to="/"
+          className="brand"
+          onClick={() => {
+            setPicking(false)
+            setBasePicking(false)
+          }}
+        >
           <span className="brand-mark">
             <Zap size={21} fill="currentColor" />
           </span>
@@ -592,11 +624,18 @@ export function App(
               )}
               now={now}
               camera={camera}
+              homeBase={live?.homeBase}
+              basePicking={basePicking}
+              baseDraft={basePicking ? baseDraft : undefined}
               selected={selected}
               onSelect={open}
               onHome={() => setPanel('home')}
               picking={picking}
               onPick={(point) => {
+                if (basePicking) {
+                  setBaseDraft(point)
+                  return
+                }
                 setDraft({ ...draft, place: 'map', point })
                 setPicking(false)
                 navigate('/new')
@@ -617,7 +656,27 @@ export function App(
                 <ArrowUpRight size={17} />
               </button>
             )}
-            {picking && (
+            {basePicking && (
+              <div className="base-picker-actions">
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy}
+                  onClick={() => setBasePicking(false)}
+                >
+                  {t('Cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={!baseDraft || busy}
+                  onClick={saveBase}
+                >
+                  {t(busy ? 'Please wait…' : 'Save Home Base')}
+                </button>
+              </div>
+            )}
+            {missionPicking && (
               <button className="button pick-back" onClick={() => setPicking(false)}>
                 <ArrowLeft size={15} />
                 {' ' + t('Back to mission')}
@@ -803,8 +862,11 @@ export function App(
                     >
                       {t('Generate invitation')}
                     </button>
-                    <button type="button" className="button" onClick={() => setPanel('cat')}>
-                      <Cat size={18} /> {t('Add cat')}
+                    <button type="button" className="button" onClick={startBasePicker}>
+                      <House size={18} /> {t(live.homeBase ? 'Move Home Base' : 'Set Home Base')}
+                    </button>
+                    <button type="button" className="button" onClick={() => setPanel('pet')}>
+                      <PawPrint size={18} /> {t('Add NPC contact')}
                     </button>
                     {inviteUrl && (
                       <div className="crew-invite">
@@ -863,12 +925,14 @@ export function App(
                       setPanel('contacts')
                     }}
                   >
-                    <span className="avatar pet-avatar">
-                      <PawPrint size={22} />
-                    </span>
+                    <PetPortrait url={pet.avatarUrl} />
                     <span>
                       <strong>{pet.name}</strong>
-                      <small>{pet.nickname || t(pet.species === 'cat' ? 'The Boss' : 'Pet')}</small>
+                      <small>
+                        {pet.nickname ||
+                          pet.npcRole ||
+                          (pet.species === 'cat' ? t('The Boss') : petSpeciesLabel(pet.species, t))}
+                      </small>
                     </span>
                     <ChevronRight size={18} />
                   </button>
@@ -1002,6 +1066,7 @@ export function App(
             className={n.path === '/new' ? 'new-nav' : ''}
             onClick={() => {
               setPicking(false)
+              setBasePicking(false)
               setSelected(undefined)
               setPanel(undefined)
             }}
@@ -1028,6 +1093,12 @@ export function App(
               </div>
               <h2>{mission.title}</h2>
               <p>{mission.description}</p>
+              {missionPet && (
+                <div className="detail-contact">
+                  <PetPortrait url={missionPet.avatarUrl} />
+                  <span>{missionPet.nickname || missionPet.name}</span>
+                </div>
+              )}
               {mission.contact && (
                 <div className="detail-contact">
                   {avatarFor(mission.contact)}
@@ -1159,7 +1230,15 @@ export function App(
                   ? t('Home Base')
                   : panel === 'contacts'
                     ? t('Contact')
-                    : t(panel === 'profile' ? 'My profile' : panel === 'cat' ? 'Add cat' : 'Settings')
+                    : t(
+                        panel === 'profile'
+                          ? 'My profile'
+                          : panel === 'pet'
+                            ? 'Add NPC contact'
+                            : panel === 'edit-pet'
+                              ? 'Edit NPC contact'
+                              : 'Settings',
+                      )
             }
             onClose={() => setPanel(undefined)}
           >
@@ -1177,6 +1256,11 @@ export function App(
                       : 'A place to recharge, play and check in with The Boss.',
                   )}
                 </p>
+                {live && (
+                  <button type="button" className="button" onClick={startBasePicker}>
+                    {t(live.homeBase ? 'Move Home Base' : 'Set Home Base')}
+                  </button>
+                )}
                 <div className="dialog-list">
                   {available
                     .filter((m) => m.place !== 'map')
@@ -1203,14 +1287,8 @@ export function App(
             )}
             {panel === 'contacts' && (
               <>
-                {contactPet ? (
-                  <span className="avatar pet-avatar">
-                    <PawPrint size={22} />
-                  </span>
-                ) : (
-                  avatarFor(contact)
-                )}
-                <div className="eyebrow">{t('CREW CONTACT')}</div>
+                {contactPet ? <PetPortrait url={contactPet.avatarUrl} /> : avatarFor(contact)}
+                <div className="eyebrow">{contactPet ? t('NPC CONTACT') : t('CREW CONTACT')}</div>
                 <h2>
                   {contact === 'boss'
                     ? t('THE BOSS')
@@ -1220,7 +1298,13 @@ export function App(
                   {contact === 'boss'
                     ? t('Household crime syndicate leader. Conditionally satisfied.')
                     : contactPet
-                      ? contactPet.nickname || t(contactPet.species === 'cat' ? 'The Boss' : 'Pet')
+                      ? [
+                          contactPet.nickname,
+                          contactPet.npcRole || (contactPet.species === 'cat' ? t('The Boss') : null),
+                          petSpeciesLabel(contactPet.species, t),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')
                       : t(players.find((p) => p.id === contact)?.title || '')}
                 </p>
                 {contactPet?.description && <p>{contactPet.description}</p>}
@@ -1260,14 +1344,26 @@ export function App(
                 </button>
               </>
             )}
-            {panel === 'cat' && live && (
+            {panel === 'contacts' && contactPet && (
+              <button type="button" className="button" onClick={() => setPanel('edit-pet')}>
+                {t('Edit NPC contact')}
+              </button>
+            )}
+            {live && (panel === 'pet' || (panel === 'edit-pet' && contactPet)) && (
               <>
-                <h2>{t('Add cat')}</h2>
-                <CatEditor
-                  save={live.addCat}
+                <h2>{t(panel === 'pet' ? 'Add NPC contact' : 'Edit NPC contact')}</h2>
+                <PetEditor
+                  key={panel === 'edit-pet' ? contactPet?.id : 'new'}
+                  pet={panel === 'edit-pet' ? contactPet : undefined}
+                  save={live.savePet}
+                  remove={live.deletePet}
                   onSaved={() => {
                     setPanel(undefined)
-                    setToast(t('Cat added to your crew.'))
+                    setToast(t('NPC contact saved.'))
+                  }}
+                  onRemoved={() => {
+                    setPanel(undefined)
+                    setToast(t('NPC contact removed.'))
                   }}
                 />
               </>

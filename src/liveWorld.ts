@@ -17,11 +17,21 @@ export type Pet = {
   species: string
   nickname: string | null
   description: string | null
+  npcRole: string | null
+  avatarPath: string | null
+  avatarUrl?: string
 }
-export type NewPet = Pick<Pet, 'name' | 'nickname' | 'description'>
+type PetRow = Pick<Pet, 'id' | 'name' | 'species' | 'nickname' | 'description'> & {
+  npc_role: string | null
+  avatar_path: string | null
+}
+export type PetEdit = Pick<Pet, 'name' | 'species' | 'nickname' | 'description' | 'npcRole'> & {
+  avatar?: File | null
+}
 
 export type ProfileEdit = { displayName: string | null; avatar?: File | null }
 const avatarBucket = 'side-quest-avatars'
+const petBucket = 'side-quest-pet-portraits'
 
 type ProfileRow = { id: string; nickname: string; display_name: string | null; avatar_path: string | null }
 
@@ -70,8 +80,55 @@ export async function inviteToCrew(client: SupabaseClient, crew: string) {
   return data(await client.rpc('make_invite', { crew })) as string
 }
 
-export async function addCat(client: SupabaseClient, crew: string, pet: NewPet) {
-  data(await client.from('pets').insert({ ...pet, crew_id: crew, species: 'cat' }))
+export async function savePet(client: SupabaseClient, crew: string, edit: PetEdit, previous?: Pet) {
+  const id = previous?.id ?? crypto.randomUUID()
+  const storage = client.storage.from(petBucket)
+  const changes: Omit<PetRow, 'id' | 'avatar_path'> & { avatar_path?: string | null } = {
+    name: edit.name,
+    species: edit.species,
+    nickname: edit.nickname,
+    description: edit.description,
+    npc_role: edit.npcRole,
+  }
+  if (edit.avatar) {
+    const path = crew + '/' + id + '/' + crypto.randomUUID() + '.jpg'
+    data(await storage.upload(path, await resizeAvatar(edit.avatar), { contentType: 'image/jpeg' }))
+    changes.avatar_path = path
+  } else if (edit.avatar === null) changes.avatar_path = null
+  let result
+  if (previous) {
+    let update = client.from('pets').update(changes).eq('crew_id', crew).eq('id', id)
+    if (edit.avatar !== undefined) {
+      update = previous.avatarPath
+        ? update.eq('avatar_path', previous.avatarPath)
+        : update.is('avatar_path', null)
+    }
+    result = await update.select('id').single()
+  } else {
+    result = await client.from('pets').insert({ ...changes, id, crew_id: crew })
+  }
+  if (result.error) {
+    if (result.error.code && changes.avatar_path) await storage.remove([changes.avatar_path])
+    throw result.error
+  }
+  if (edit.avatar !== undefined && previous?.avatarPath) await storage.remove([previous.avatarPath])
+}
+
+export async function deletePet(client: SupabaseClient, crew: string, id: string) {
+  const pet = data(
+    await client
+      .from('pets')
+      .delete()
+      .eq('crew_id', crew)
+      .eq('id', id)
+      .select('avatar_path')
+      .maybeSingle<{ avatar_path: string | null }>(),
+  )
+  if (pet?.avatar_path) await client.storage.from(petBucket).remove([pet.avatar_path])
+}
+
+export async function saveHomeBase(client: SupabaseClient, crew: string, [lng, lat]: [number, number]) {
+  data(await client.rpc('sq_save_home_base', { crew, lat, lng }))
 }
 
 export async function loadLiveWorld(client: SupabaseClient, user: string, crew: string) {
@@ -94,18 +151,14 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
       .select('mission_id,player_id,amount,category')
       .eq('player_id', user)
       .returns<{ mission_id: string; player_id: string; amount: number; category: Award['category'] }[]>(),
-    client
-      .from('saved_locations')
-      .select('id,name,latitude,longitude')
-      .eq('crew_id', crew)
-      .eq('home_base', false),
+    client.from('saved_locations').select('id,name,latitude,longitude,home_base').eq('crew_id', crew),
     client.from('user_preferences').select('settings').eq('player_id', user).maybeSingle(),
     client
       .from('pets')
-      .select('id,name,species,nickname,description')
+      .select('id,name,species,nickname,description,npc_role,avatar_path')
       .eq('crew_id', crew)
       .order('name')
-      .returns<Pet[]>(),
+      .returns<PetRow[]>(),
   ])
   const profiles = data(roster)
   const avatarPaths = profiles.flatMap((p) => (p.avatar_path ? [p.avatar_path] : []))
@@ -125,11 +178,12 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
       avatarUrl: urls.get(p.avatar_path) ?? undefined,
     }
   })
-  const favorites: Favorite[] = data(places).map((p) => ({
-    id: p.id,
-    name: p.name,
-    point: [p.longitude, p.latitude],
-  }))
+  const locations = data(places)
+  const base = locations.find((place) => place.home_base)
+  const homeBase: [number, number] | undefined = base && [base.longitude, base.latitude]
+  const favorites: Favorite[] = locations
+    .filter((place) => !place.home_base)
+    .map((p) => ({ id: p.id, name: p.name, point: [p.longitude, p.latitude] }))
   const missions: Mission[] = data(rows).map((m) => {
     const favorite = favorites.find((p) => p.id === m.location_id)
     const assigned = m.mission_participants.map((p) => p.player_id)
@@ -194,7 +248,19 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
     },
     favorites,
   }
-  return { game, players, pets: data(pets) }
+  const petRows = data(pets)
+  const petPaths = petRows.flatMap((pet) => (pet.avatar_path ? [pet.avatar_path] : []))
+  const portraits = petPaths.length
+    ? (await client.storage.from(petBucket).createSignedUrls(petPaths, 600)).data
+    : null
+  const portraitUrls = new Map(portraits?.map((item) => [item.path, item.signedUrl]))
+  const contacts: Pet[] = petRows.map(({ npc_role, avatar_path, ...pet }) => ({
+    ...pet,
+    npcRole: npc_role,
+    avatarPath: avatar_path,
+    avatarUrl: portraitUrls.get(avatar_path) ?? undefined,
+  }))
+  return { game, players, pets: contacts, homeBase }
 }
 
 export async function createLiveMission(
