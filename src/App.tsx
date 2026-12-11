@@ -229,8 +229,8 @@ export function App(
   const { locale, setLocale, t } = useLocale()
   const { game, update, refresh } = live ?? access.demoWorld!
   const players = live?.players ?? demoPlayers
-  const [tick, setTick] = useState(Date.now())
-  const now = game.clock ? new Date(game.clock) : new Date(tick)
+  const [, setTick] = useState(Date.now())
+  const now = nowFor(game)
   const navigate = useNavigate()
   const url = useLocation()
   const [selected, setSelected] = useState<string>()
