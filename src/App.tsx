@@ -54,6 +54,7 @@ import type { LiveAccess } from './LiveApp'
 import { Avatar } from './Avatar'
 import { PetEditor, PetPortrait, petSpeciesLabel } from './PetEditor'
 import { invitationLink } from './invitations'
+import { PushSettings } from './PushSettings'
 import { ProfileEditor } from './ProfileEditor'
 import { MissionForm, type Draft } from './MissionForm'
 
@@ -231,7 +232,19 @@ export function App(
   const now = nowFor(game)
   const navigate = useNavigate()
   const url = useLocation()
-  const [selected, setSelected] = useState<string>()
+  const [selected, setSelected] = useState(() => {
+    const id = new URLSearchParams(window.location.search).get('mission')
+    return live && game.missions.some((m) => m.id === id && visible(m, game.player))
+      ? (id ?? undefined)
+      : undefined
+  })
+  useEffect(() => {
+    const target = new URL(window.location.href)
+    if (target.searchParams.has('mission')) {
+      target.searchParams.delete('mission')
+      window.history.replaceState(window.history.state, '', target)
+    }
+  }, [])
   const [panel, setPanel] = useState<
     'settings' | 'home' | 'inbox' | 'contacts' | 'profile' | 'pet' | 'edit-pet'
   >()
@@ -1496,6 +1509,7 @@ export function App(
                     />
                   </label>
                 </div>
+                {live && <PushSettings />}
                 {!live && (
                   <div className="demo-clock">
                     <div className="eyebrow">

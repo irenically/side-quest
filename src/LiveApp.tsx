@@ -3,6 +3,8 @@ import { ArrowLeft, ArrowUpRight, House, KeyRound, LogOut } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { App } from './App'
+import { InstallGuide } from './PushSettings'
+import { disablePush } from './push'
 import { useLocale } from './locale'
 import { clearInvitation, parseInvitation } from './invitations'
 import { authenticate, liveClient, type AuthCode } from './liveClient'
@@ -144,6 +146,7 @@ function Login({ demoLink, invited }: { demoLink: string; invited: boolean }) {
         </button>
         <a href={demoLink}>{t('Try the demo')}</a>
       </div>
+      <InstallGuide />
     </AccountScreen>
   )
 }
@@ -425,6 +428,7 @@ function GameSession({ client, user, crew }: { client: SupabaseClient; user: str
       await reload()
     },
     async signOut() {
+      await disablePush().catch(() => {})
       const { error } = await client.auth.signOut({ scope: 'local' })
       if (error) throw error
     },

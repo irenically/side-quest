@@ -355,4 +355,43 @@ assert.equal(await scalar('select next_release from public.mission_templates whe
 console.log(
   'Live recurrence verified: local weekdays and DST, idempotent generation, shared XP, privacy, and stopping future repeats.',
 )
+await p.exec('reset role')
+await p.exec(
+  readFileSync(new URL('../supabase/migrations/20261211141200_web_push.sql', import.meta.url), 'utf8'),
+)
+const endpoint = 'https://fcm.googleapis.com/fcm/send/fixture-jax'
+const addDevice = `insert into public.sq_push_devices(endpoint,p256dh,auth,timezone,quiet_from,quiet_to)
+  values($1,$2,$3,'UTC','23:00','07:00') returning id`
+await as(jax)
+const device = await scalar(addDevice, [endpoint, 'A'.repeat(87), 'B'.repeat(22)])
+await assert.rejects(
+  scalar(addDevice, ['https://fcm.googleapis.com@elsewhere.invalid/send', 'A'.repeat(87), 'B'.repeat(22)]),
+)
+await assert.rejects(scalar('select count(*) from public.sq_claim_push()'))
+await as(nova)
+assert.equal(await scalar('select count(*) from public.sq_push_devices where id=$1', [device]), 0)
+await p.query('delete from public.sq_push_devices where id=$1', [device])
+await as(third)
+assert.equal(await scalar('select count(*) from public.sq_push_devices where id=$1', [device]), 0)
+await as(nova)
+const requestPush = await scalar(
+  "select public.create_mission($1,'Push request','', 'relationship',40,array[$2::uuid],starts=>'2030-01-01T23:05Z')",
+  [crew, jax],
+)
+const sharedPush = await scalar(
+  `select public.sq_create_mission($1,'Scheduled push','', 'pet',40,array[$2::uuid,$3::uuid],
+    'home',false,false,'2030-01-01T23:05Z',null,null,null,null,null,'{}',false,true,false)`,
+  [crew, nova, jax],
+)
+await p.exec('reset role')
+assert.equal(await scalar("select count(*) from private.sq_claim_push('2030-01-02T00:30Z')"), 0)
+await p.query("update public.mission_instances set state='completed' where id=$1", [sharedPush])
+const result = await p.query("select mission_id,kind from private.sq_claim_push('2030-01-02T07:00Z')")
+assert.deepEqual(result.rows, [{ mission_id: requestPush, kind: 'request' }])
+assert.equal(await scalar("select count(*) from private.sq_claim_push('2030-01-02T07:00Z')"), 0)
+await scalar("select private.sq_finish_push($1,$2,1,'sent')", [device, requestPush])
+assert.equal(await scalar("select count(*) from private.sq_claim_push('2030-01-02T07:03Z')"), 0)
+console.log(
+  'Web Push verified: owner-only subscriptions, provider restrictions, quiet hours, completed mission suppression and idempotent delivery claims.',
+)
 await p.close()

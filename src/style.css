@@ -1811,3 +1811,34 @@ input[type='checkbox'] {
   border-color: #8d465d;
   color: #ffabc3;
 }
+
+.push-settings,
+.install-guide {
+  display: grid;
+  gap: 10px;
+  text-align: left;
+}
+
+.push-settings {
+  border-top: 1px solid #42334b;
+  padding-top: 15px;
+}
+
+.push-settings h3,
+.install-guide h3 {
+  margin: 0;
+}
+
+.install-guide summary {
+  color: #f8afcb;
+  cursor: pointer;
+}
+
+.install-guide h3,
+.install-guide ol {
+  margin-top: 8px;
+}
+
+.install-guide ol {
+  padding-inline-start: 24px;
+}

@@ -75,3 +75,10 @@ Use `PLAYWRIGHT_CHROMIUM_EXECUTABLE` for an existing Chromium install. Set `SIDE
 ## GitHub Pages
 
 The Pages workflow uses the configured public Supabase URL and publishable key when available and publishes `dist/` on pushes to `main`. In a new repository, set **Settings → Pages → Source** to **GitHub Actions**. Builds under a repository path use hash routing so bookmarked screens reload on GitHub Pages. To build for a repository path locally, run `VITE_GAME_MODE=demo npm run build -- --base /side-quest/`.
+
+### Add Side Quest to your home screen
+
+- **iPhone or iPad**. Open Side Quest in Safari, tap **Share → Add to Home Screen → Add**. If Safari shows **Open as Web App**, leave it on. Launch Side Quest from its new icon. Web Push needs iOS or iPadOS 16.4 or later.
+- **Android**. Open Side Quest in Chrome, open the three-dot menu, and tap **Add to Home screen → Install** if offered. Confirm and open the new icon.
+
+After signing in, open **My profile → Settings → Push notifications** to opt in on that device. Send an incoming side quest from a second account to try it. The delivery worker checks once a minute. Scheduled mission pushes also require the mission’s **Announce this mission** option. Notification text stays generic on the lock screen.

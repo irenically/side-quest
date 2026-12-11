@@ -93,6 +93,33 @@ export const russian: Readonly<Record<string, string>> = {
   'Preview transmission': 'Предпросмотр сообщения',
   'Primary navigation': 'Главное меню',
   'Private mission': 'Закрытое задание',
+  'Add Side Quest to your home screen': 'Как добавить Side Quest на главный экран',
+  'Open Side Quest in Safari and tap Share.': 'Открой Side Quest в Safari и нажми «Поделиться».',
+  'Tap Add to Home Screen. If Open as Web App appears, leave it enabled, then tap Add.':
+    'Выбери «На экран “Домой”». Если есть переключатель «Открывать как веб-приложение», оставь его включённым. Затем нажми «Добавить».',
+  'Open Side Quest using the new icon. On iOS or iPadOS 16.4 or newer, enable push notifications in Settings.':
+    'Открой Side Quest с новой иконки. На iOS или iPadOS 16.4 и новее включи пуши в настройках Side Quest.',
+  'Open Side Quest in Chrome and tap the three-dot menu.': 'Открой Side Quest в Chrome и нажми на три точки.',
+  'Tap Add to Home screen, then Install if shown. Confirm and open the new icon.':
+    'Выбери «Добавить на главный экран», затем «Установить», если появится такая кнопка. Подтверди и открой новую иконку.',
+  'Push notifications': 'Пуш-уведомления',
+  'Add Side Quest to your home screen and open it there to enable push notifications.':
+    'Чтобы включить пуши, добавь Side Quest на экран «Домой» и открой его с новой иконки.',
+  'Checking notification support…': 'Проверяем поддержку уведомлений…',
+  'Push notifications are unavailable in this browser.': 'В этом браузере пуш-уведомления недоступны.',
+  'Incoming side quests': 'Входящие сайд-квесты',
+  'Scheduled missions with announcements': 'Задания с включённым оповещением',
+  'Set both times equal to turn off quiet hours on this device.':
+    'Укажи одинаковое время начала и конца, чтобы отключить тихие часы на этом устройстве.',
+  'Save push preferences': 'Сохранить настройки пушей',
+  'Enable push on this device': 'Включить пуши на этом устройстве',
+  'Disable push on this device': 'Отключить пуши на этом устройстве',
+  'Push preferences saved.': 'Настройки пушей сохранены.',
+  'Push notifications enabled on this device.': 'Пуши включены на этом устройстве.',
+  'Push notifications disabled on this device.': 'Пуши отключены на этом устройстве.',
+  'Allow notifications in your browser or device settings.':
+    'Разреши уведомления в настройках браузера или устройства.',
+  'Could not update push notifications.': 'Не удалось обновить настройки пушей.',
   'Quiet hours': 'Часы тишины',
   'Quiet hours end': 'Конец часов тишины',
   'Quiet hours start': 'Начало часов тишины',

@@ -45,3 +45,49 @@ self.addEventListener('fetch', (event) => {
     )
   }
 })
+
+const missionId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+self.addEventListener('push', (event) => {
+  let payload
+  try {
+    payload = event.data?.json()
+  } catch {
+    return
+  }
+  if (
+    typeof payload?.mission !== 'string' ||
+    !missionId.test(payload.mission) ||
+    typeof payload.body !== 'string'
+  )
+    return
+  event.waitUntil(
+    self.registration.showNotification('Side Quest', {
+      body: payload.body.slice(0, 120),
+      icon: base + 'icon-192.png',
+      tag: 'side-quest:' + payload.mission,
+      data: { mission: payload.mission },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const id = event.notification.data?.mission
+  if (typeof id !== 'string' || !missionId.test(id)) return
+  const target = new URL(base, self.location.origin)
+  target.searchParams.set('mission', id)
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const live = windows.find((client) => {
+        const url = new URL(client.url)
+        return url.pathname.startsWith(base) && url.searchParams.get('demo') !== '1'
+      })
+      if (live) {
+        const opened = await live.navigate(target.href).catch(() => null)
+        if (opened) return opened.focus()
+      }
+      return self.clients.openWindow(target.href)
+    })(),
+  )
+})
