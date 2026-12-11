@@ -53,7 +53,7 @@ supabase functions serve side-quest-auth --no-verify-jwt
 
 Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from your Supabase project to use the authenticated frontend. A configured build opens at the login screen. **Try the demo** opens a separate local world at `?demo=1`.
 
-Register with a nickname and a password. Then create a household crew, or join with the code another member generates in **Crew**. Each member uses a separate account. The current live release persists one-time missions, objectives, saved locations, settings and XP, with basic timed release and deadlines. Recurring missions remain available in the demo. Nickname-only accounts do not have email password recovery. [Backend details](docs/architecture.md)
+Register with a nickname and a password. Then create a household crew, or join with the code another member generates in **Crew**. Each member uses a separate account. Open **My profile** to choose a display nickname and upload a JPG, PNG, or WebP avatar. Profile images are stored in a private Supabase bucket and are visible to crew members. The current live release persists one-time missions, objectives, saved locations, settings and XP, with basic timed release and deadlines. Recurring missions remain available in the demo. Nickname-only accounts do not have email password recovery. [Backend details](docs/architecture.md)
 
 ## Checks
 

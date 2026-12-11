@@ -326,4 +326,15 @@ export const russian: Readonly<Record<string, string>> = {
   'Another player': 'Другой игрок',
   'Whole crew': 'Вся группировка',
   Player: 'Игрок',
+  'My profile': 'Мой профиль',
+  'Edit profile': 'Редактировать профиль',
+  'Display nickname': 'Кличка',
+  'Your crew sees this name. Your sign-in nickname stays the same.':
+    'Эту кличку видит группировка. Ник для входа остаётся прежним.',
+  'Upload avatar': 'Загрузить аватар',
+  'Remove avatar': 'Удалить аватар',
+  'Save profile': 'Сохранить профиль',
+  'Could not save your profile.': 'Не удалось сохранить профиль.',
+  'Profile saved': 'Профиль сохранён',
+  'Choose a JPG, PNG, or WebP image up to 10 MB.': 'Выбери изображение JPG, PNG или WebP размером до 10 МБ.',
 }

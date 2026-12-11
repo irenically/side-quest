@@ -11,6 +11,13 @@ create table auth.users(id uuid primary key, email text, raw_app_meta_data jsonb
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.subject',true),'')::uuid $$;
 grant usage on schema auth to authenticated;
 create publication supabase_realtime;
+create schema storage;
+create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+create table storage.objects(bucket_id text,name text,primary key(bucket_id,name));
+alter table storage.objects enable row level security;
+create function storage.foldername(path text) returns text[] language sql immutable as $$ select string_to_array(path,'/') $$;
+grant usage on schema storage to authenticated;
+grant select,insert,delete on storage.objects to authenticated;
 `)
 await p.exec(readFileSync(new URL('../supabase/migrations/20261210173526_core.sql', import.meta.url), 'utf8'))
 const nova = 'a0000000-0000-4000-8000-000000000001'
@@ -71,13 +78,26 @@ await p.exec('reset role')
 await p.exec(
   readFileSync(new URL('../supabase/migrations/20261211035324_live_world.sql', import.meta.url), 'utf8'),
 )
-await p.exec(readFileSync(new URL('../supabase/migrations/20261211040423_auth_metadata_provisioning.sql', import.meta.url), 'utf8'))
+await p.exec(
+  readFileSync(
+    new URL('../supabase/migrations/20261211040423_auth_metadata_provisioning.sql', import.meta.url),
+    'utf8',
+  ),
+)
 const first = 'a0000000-0000-4000-8000-000000000011'
 const second = 'a0000000-0000-4000-8000-000000000012'
-await p.query("insert into auth.users values ($1,'fixture-one@sidequest.example',null),($2,'fixture-two@sidequest.example',$3)",
-  [first,second,{side_quest_nickname:'второй'}])
-await p.query('update auth.users set raw_app_meta_data=$2 where id=$1',[first,{side_quest_nickname:'первый'}])
-await p.query('update auth.users set raw_app_meta_data=$2 where id=$1',[first,{side_quest_nickname:'первый',provider:'email'}])
+await p.query(
+  "insert into auth.users values ($1,'fixture-one@sidequest.example',null),($2,'fixture-two@sidequest.example',$3)",
+  [first, second, { side_quest_nickname: 'второй' }],
+)
+await p.query('update auth.users set raw_app_meta_data=$2 where id=$1', [
+  first,
+  { side_quest_nickname: 'первый' },
+])
+await p.query('update auth.users set raw_app_meta_data=$2 where id=$1', [
+  first,
+  { side_quest_nickname: 'первый', provider: 'email' },
+])
 await p.exec('set role service_role')
 assert.equal(await scalar('select public.sq_lookup_login($1)', ['первый']), 'fixture-one@sidequest.example')
 for (let i = 0; i < 8; i++) assert.equal(await scalar("select public.sq_allow_auth('fixture',true)"), true)
@@ -113,5 +133,40 @@ assert.equal(
 )
 console.log(
   'Live migration verified: auth provisioning, login isolation, rate limiting, one household per account, and cross-player objectives and XP.',
+)
+await p.exec('reset role')
+await p.exec(
+  readFileSync(new URL('../supabase/migrations/20261211042454_crew_profiles.sql', import.meta.url), 'utf8'),
+)
+const avatarPath = first + '/a0000000-0000-4000-8000-000000000099.jpg'
+await as(first)
+await p.query("insert into storage.objects values('side-quest-avatars',$1)", [avatarPath])
+await p.query("update public.profiles set display_name='Штурман',avatar_path=$2 where id=$1", [
+  first,
+  avatarPath,
+])
+assert.equal(await scalar('select display_name from public.profiles where id=$1', [first]), 'Штурман')
+await assert.rejects(p.query("update public.profiles set nickname='changed_login' where id=$1", [first]))
+await as(second)
+assert.equal(await scalar('select display_name from public.profiles where id=$1', [first]), 'Штурман')
+assert.equal(await scalar('select count(*) from storage.objects where name=$1', [avatarPath]), 1)
+await p.query("update public.profiles set display_name='Hacked' where id=$1", [first])
+assert.equal(await scalar('select display_name from public.profiles where id=$1', [first]), 'Штурман')
+await assert.rejects(p.query('update public.profiles set avatar_path=$2 where id=$1', [second, avatarPath]))
+await assert.rejects(
+  p.query("insert into storage.objects values('side-quest-avatars',$1)", [
+    first + '/a0000000-0000-4000-8000-000000000098.jpg',
+  ]),
+)
+await p.query('delete from storage.objects where name=$1', [avatarPath])
+assert.equal(await scalar('select count(*) from storage.objects where name=$1', [avatarPath]), 1)
+await as(third)
+assert.equal(await scalar('select count(*) from public.profiles where id=$1', [first]), 0)
+assert.equal(await scalar('select count(*) from storage.objects where name=$1', [avatarPath]), 0)
+await as(first)
+await p.query('delete from storage.objects where name=$1', [avatarPath])
+assert.equal(await scalar('select count(*) from storage.objects where name=$1', [avatarPath]), 0)
+console.log(
+  'Profile migration verified: display nickname is separate from login; avatars are only accessible within the crew and only owners can write.',
 )
 await p.close()

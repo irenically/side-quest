@@ -14,8 +14,10 @@ import {
   loadCrew,
   loadLiveWorld,
   savePreferences,
+  saveLiveProfile,
   type Crew,
   type Player,
+  type ProfileEdit,
 } from './liveWorld'
 import type { Action, Game, Mission } from './game'
 
@@ -29,6 +31,7 @@ export type LiveAccess = {
   createMission: (mission: Mission, saveLocation: boolean) => Promise<void>
   objective: (id: string, index: number, checked: boolean) => Promise<void>
   invite: () => Promise<string>
+  saveProfile: (edit: ProfileEdit) => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -240,6 +243,7 @@ function GameSession({ client, user, crew }: { client: SupabaseClient; user: str
         refresh,
       )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mission_objectives' }, refresh)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, refresh)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'xp_transactions', filter: 'player_id=eq.' + user },
@@ -287,6 +291,10 @@ function GameSession({ client, user, crew }: { client: SupabaseClient; user: str
       await reload()
     },
     invite: () => inviteToCrew(client, crew.id),
+    async saveProfile(edit) {
+      await saveLiveProfile(client, user, edit)
+      await reload()
+    },
     async signOut() {
       const { error } = await client.auth.signOut({ scope: 'local' })
       if (error) throw error

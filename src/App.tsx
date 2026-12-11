@@ -50,6 +50,8 @@ import {
 import { localizeMission, useLocale } from './locale'
 import { useWorld } from './storage'
 import type { LiveAccess } from './LiveApp'
+import { Avatar } from './Avatar'
+import { ProfileEditor } from './ProfileEditor'
 import { MissionForm, type Draft } from './MissionForm'
 
 const stamp = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -97,13 +99,6 @@ function sound(success: boolean) {
   } catch {
     /* audio is optional */
   }
-}
-function Avatar({ id, name }: { id: string; name?: string }) {
-  return (
-    <span className={'avatar avatar-' + id} aria-hidden="true">
-      {id === 'boss' ? '🐈‍⬛' : (demoPlayers.find((p) => p.id === id)?.initial ?? name?.[0]?.toUpperCase())}
-    </span>
-  )
 }
 function MissionCard({ m, now, onClick }: { m: Mission; now: Date; onClick: () => void }) {
   const { t } = useLocale()
@@ -234,7 +229,7 @@ export function App(
   const navigate = useNavigate()
   const url = useLocation()
   const [selected, setSelected] = useState<string>()
-  const [panel, setPanel] = useState<'settings' | 'home' | 'inbox' | 'contacts'>()
+  const [panel, setPanel] = useState<'settings' | 'home' | 'inbox' | 'contacts' | 'profile'>()
   const [contact, setContact] = useState('boss')
   const [feed, setFeed] = useState<'available' | 'upcoming'>('available')
   const [tab, setTab] = useState('Available')
@@ -250,6 +245,15 @@ export function App(
   const [announcement, setAnnouncement] = useState<string>()
   const reduced = useReducedMotion()
   const player = players.find((p) => p.id === game.player)!
+  const ownProfile = live?.players.find((p) => p.id === game.player)
+  const displayName = (name: string) => (live ? name : t(name))
+  const avatarFor = (id: string) => (
+    <Avatar
+      id={id}
+      name={players.find((p) => p.id === id)?.name}
+      url={live?.players.find((p) => p.id === id)?.avatarUrl}
+    />
+  )
   const other = players.find((p) => p.id !== game.player)
   const [busy, setBusy] = useState(false)
   const [inviteCode, setInviteCode] = useState('')
@@ -551,12 +555,12 @@ export function App(
           </button>
           <button
             className="profile"
-            onClick={() => setPanel('settings')}
-            aria-label={t(live ? 'Settings' : 'Player settings and switch player')}
+            onClick={() => setPanel(live ? 'profile' : 'settings')}
+            aria-label={t(live ? 'My profile' : 'Player settings and switch player')}
           >
-            <Avatar id={player.id} name={player.name} />
+            {avatarFor(player.id)}
             <span className="profile-name">
-              <strong>{t(player.name)}</strong>
+              <strong>{displayName(player.name)}</strong>
               <small>
                 {t('LEVEL') + ' '}
                 {String(level).padStart(2, '0')}{' '}
@@ -748,7 +752,7 @@ export function App(
               <MissionForm
                 key={player.id}
                 draft={draft}
-                partner={other ? t(other.name) : undefined}
+                partner={other ? displayName(other.name) : undefined}
                 crewMembers={live ? players.filter((p) => p.id !== player.id) : undefined}
                 live={!!live}
                 busy={busy}
@@ -812,12 +816,12 @@ export function App(
                     className="contact-card"
                     onClick={() => {
                       setContact(p.id)
-                      setPanel('contacts')
+                      setPanel(live && p.id === player.id ? 'profile' : 'contacts')
                     }}
                   >
-                    <Avatar id={p.id} name={p.name} />
+                    {avatarFor(p.id)}
                     <span>
-                      <strong>{t(p.name)}</strong>
+                      <strong>{displayName(p.name)}</strong>
                       <small>{t(p.title)}</small>
                     </span>
                     <ChevronRight size={18} />
@@ -840,10 +844,10 @@ export function App(
                 <p>{t('A record of the good things you’ve done.')}</p>
               </div>
               <div className="rep-summary">
-                <Avatar id={player.id} name={player.name} />
+                {avatarFor(player.id)}
                 <div>
                   <strong>
-                    {t(player.name)}
+                    {displayName(player.name)}
                     {' ' + t('· LEVEL') + ' '}
                     {level}
                   </strong>
@@ -980,11 +984,11 @@ export function App(
               <p>{mission.description}</p>
               {mission.contact && (
                 <div className="detail-contact">
-                  <Avatar id={mission.contact} />
+                  {avatarFor(mission.contact)}
                   <span>
                     {mission.contact === 'boss'
                       ? t('The Boss · Fictional transmission')
-                      : t(players.find((p) => p.id === mission.contact)?.name || '')}
+                      : displayName(players.find((p) => p.id === mission.contact)?.name || '')}
                   </span>
                 </div>
               )}
@@ -1109,7 +1113,7 @@ export function App(
                   ? t('Home Base')
                   : panel === 'contacts'
                     ? t('Contact')
-                    : t('Settings')
+                    : t(panel === 'profile' ? 'My profile' : 'Settings')
             }
             onClose={() => setPanel(undefined)}
           >
@@ -1153,10 +1157,12 @@ export function App(
             )}
             {panel === 'contacts' && (
               <>
-                <Avatar id={contact} name={players.find((p) => p.id === contact)?.name} />
+                {avatarFor(contact)}
                 <div className="eyebrow">{t('CREW CONTACT')}</div>
                 <h2>
-                  {contact === 'boss' ? t('THE BOSS') : t(players.find((p) => p.id === contact)?.name || '')}
+                  {contact === 'boss'
+                    ? t('THE BOSS')
+                    : displayName(players.find((p) => p.id === contact)?.name || '')}
                 </h2>
                 <p>
                   {contact === 'boss'
@@ -1197,6 +1203,22 @@ export function App(
                 </button>
               </>
             )}
+            {panel === 'profile' && live && ownProfile && (
+              <>
+                <h2>{t('My profile')}</h2>
+                <ProfileEditor
+                  player={ownProfile}
+                  save={live.saveProfile}
+                  onSaved={() => {
+                    setPanel(undefined)
+                    setToast(t('Profile saved'))
+                  }}
+                />
+                <button className="button" type="button" onClick={() => setPanel('settings')}>
+                  {t('Settings')}
+                </button>
+              </>
+            )}
             {panel === 'settings' && (
               <>
                 <div className="eyebrow">
@@ -1204,6 +1226,11 @@ export function App(
                   {' ' + t('GAME OPTIONS')}
                 </div>
                 <h2>{t('SETTINGS')}</h2>
+                {live && (
+                  <button className="button" type="button" onClick={() => setPanel('profile')}>
+                    {t('Edit profile')}
+                  </button>
+                )}
                 {live ? (
                   <button
                     className="button"
@@ -1323,7 +1350,7 @@ export function App(
             >
               <X size={17} />
             </button>
-            <Avatar id={waiting.contact || waiting.owner} />
+            {avatarFor(waiting.contact || waiting.owner)}
             <div className="eyebrow">{t('INCOMING TRANSMISSION')}</div>
             <h3>{waiting.title}</h3>
             <p>{waiting.description}</p>

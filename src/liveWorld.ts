@@ -6,8 +6,16 @@ export interface Player {
   name: string
   title: string
   initial: string
+  login: string
+  displayName?: string
+  avatarUrl?: string
 }
 export type Crew = { id: string; name: string }
+
+export type ProfileEdit = { displayName: string | null; avatar?: File | null }
+const avatarBucket = 'side-quest-avatars'
+
+type ProfileRow = { id: string; nickname: string; display_name: string | null; avatar_path: string | null }
 
 type MissionRow = {
   id: string
@@ -55,7 +63,11 @@ export async function inviteToCrew(client: SupabaseClient, crew: string) {
 
 export async function loadLiveWorld(client: SupabaseClient, user: string, crew: string) {
   const [roster, rows, xp, places, pref] = await Promise.all([
-    client.from('profiles').select('id,nickname').order('nickname'),
+    client
+      .from('profiles')
+      .select('id,nickname,display_name,avatar_path')
+      .order('nickname')
+      .returns<ProfileRow[]>(),
     client
       .from('mission_instances')
       .select(
@@ -76,12 +88,24 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
       .eq('home_base', false),
     client.from('user_preferences').select('settings').eq('player_id', user).maybeSingle(),
   ])
-  const players: Player[] = data(roster).map((p) => ({
-    id: p.id,
-    name: p.nickname,
-    initial: p.nickname[0]?.toUpperCase() || '?',
-    title: 'Crew member',
-  }))
+  const profiles = data(roster)
+  const avatarPaths = profiles.flatMap((p) => (p.avatar_path ? [p.avatar_path] : []))
+  const signed = avatarPaths.length
+    ? (await client.storage.from(avatarBucket).createSignedUrls(avatarPaths, 600)).data
+    : null
+  const urls = new Map(signed?.map((item) => [item.path, item.signedUrl]))
+  const players: Player[] = profiles.map((p) => {
+    const name = p.display_name || p.nickname
+    return {
+      id: p.id,
+      name,
+      login: p.nickname,
+      displayName: p.display_name ?? undefined,
+      initial: Array.from(name)[0]?.toLocaleUpperCase() || '?',
+      title: 'Crew member',
+      avatarUrl: urls.get(p.avatar_path) ?? undefined,
+    }
+  })
   const favorites: Favorite[] = data(places).map((p) => ({
     id: p.id,
     name: p.name,
@@ -199,4 +223,69 @@ export async function savePreferences(client: SupabaseClient, game: Game) {
       settings: { settings: game.settings, tracking: game.tracking, dismissed: game.dismissed },
     }),
   )
+}
+
+async function resizeAvatar(file: File): Promise<Blob> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024)
+    throw new Error('Invalid avatar image')
+  const url = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const size = Math.min(image.naturalWidth, image.naturalHeight)
+    if (!size) throw new Error('Empty avatar image')
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = Math.min(size, 512)
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Could not resize avatar')
+    context.fillStyle = '#211a2b'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.drawImage(
+      image,
+      (image.naturalWidth - size) / 2,
+      (image.naturalHeight - size) / 2,
+      size,
+      size,
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    )
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('Could not encode avatar'))),
+        'image/jpeg',
+        0.88,
+      ),
+    )
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+export async function saveLiveProfile(client: SupabaseClient, user: string, edit: ProfileEdit) {
+  const changes: { display_name: string | null; avatar_path?: string | null } = {
+    display_name: edit.displayName,
+  }
+  if (edit.avatar === undefined) {
+    data(await client.from('profiles').update(changes).eq('id', user).select('id').single())
+    return
+  }
+  const previous = data<{ avatar_path: string | null }>(
+    await client.from('profiles').select('avatar_path').eq('id', user).single<{ avatar_path: string | null }>(),
+  ).avatar_path
+  const bucket = client.storage.from(avatarBucket)
+  if (edit.avatar) {
+    const path = user + '/' + crypto.randomUUID() + '.jpg'
+    data(await bucket.upload(path, await resizeAvatar(edit.avatar), { contentType: 'image/jpeg' }))
+    changes.avatar_path = path
+  } else changes.avatar_path = null
+  const result = await client.from('profiles').update(changes).eq('id', user).select('id').single()
+  if (result.error) {
+    // On a network failure, the database may already reference the new image.
+    if (result.error.code && changes.avatar_path) await bucket.remove([changes.avatar_path])
+    throw result.error
+  }
+  if (previous) await bucket.remove([previous])
 }
