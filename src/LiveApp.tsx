@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { ArrowLeft, ArrowUpRight, House, KeyRound, LogOut } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { App } from './App'
@@ -44,11 +45,11 @@ const authErrors: Record<AuthCode, string> = {
   unavailable: 'Sign-in is temporarily unavailable.',
 }
 
-function AccountScreen({ children }: { children: ReactNode }) {
+function AccountScreen({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const { locale, setLocale, t } = useLocale()
   return (
     <main className="account-screen">
-      <section className="account-card">
+      <section className={wide ? 'account-card crew-onboarding' : 'account-card'}>
         <header>
           <h1>
             SIDE <span>QUEST</span>
@@ -133,15 +134,30 @@ function Login({ demoLink }: { demoLink: string }) {
   )
 }
 
+const crewDirections = [
+  { id: 'create', title: 'Create crew', detail: 'Name your crew and invite your people.', icon: House },
+  { id: 'join', title: 'Join crew', detail: 'Use a code from someone already in the crew.', icon: KeyRound },
+] as const
+
 function CrewOnboarding({ client, refresh }: { client: SupabaseClient; refresh: () => void }) {
   const { t } = useLocale()
-  const [mode, setMode] = useState<'create' | 'join'>('create')
+  const [mode, setMode] = useState<'create' | 'join'>()
+  const [drafts, setDrafts] = useState({ create: '', join: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const changeDirection = (next?: typeof mode) => {
+    setError(false)
+    setMode(next)
+  }
+  useEffect(() => {
+    heading.current?.focus()
+  }, [mode])
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
-    const value = String(new FormData(event.currentTarget).get('crew')).trim()
+    if (!mode || busy) return
+    const value = drafts[mode].trim()
     setBusy(true)
     setError(false)
     try {
@@ -154,58 +170,84 @@ function CrewOnboarding({ client, refresh }: { client: SupabaseClient; refresh: 
       setBusy(false)
     }
   }
+
   return (
-    <AccountScreen>
-      <h2>{t('Your household crew')}</h2>
-      <p>{t('Create a crew for your household, or join with an invitation code.')}</p>
-      <div className="account-links">
-        <button
-          className="button"
-          aria-pressed={mode === 'create'}
-          onClick={() => {
-            setMode('create')
-            setError(false)
-          }}
-        >
-          {t('Create crew')}
-        </button>
-        <button
-          className="button"
-          aria-pressed={mode === 'join'}
-          onClick={() => {
-            setMode('join')
-            setError(false)
-          }}
-        >
-          {t('Join crew')}
-        </button>
-      </div>
-      <form className="mission-form" onSubmit={submit}>
-        <label>
-          {t(mode === 'create' ? 'Crew name' : 'Invitation code')}
-          <input
-            key={mode}
-            name="crew"
-            required
-            maxLength={mode === 'create' ? 80 : 36}
-            spellCheck={false}
-            autoCapitalize={mode === 'join' ? 'none' : undefined}
-          />
-        </label>
-        {error && (
-          <p role="alert">
-            {t(mode === 'join' ? 'The invitation code is invalid or expired.' : 'Could not create the crew.')}
-          </p>
-        )}
-        <button className="button primary" disabled={busy}>
-          {t(busy ? 'Please wait…' : mode === 'create' ? 'Create crew' : 'Join crew')}
-        </button>
-      </form>
-      <div className="account-links">
-        <button className="button" onClick={() => void client.auth.signOut({ scope: 'local' })}>
-          {t('Sign out')}
-        </button>
-      </div>
+    <AccountScreen wide>
+      {mode ? (
+        <>
+          <button type="button" className="crew-back" disabled={busy} onClick={() => changeDirection()}>
+            <ArrowLeft size={16} /> {t('Back to choices')}
+          </button>
+          <h2 ref={heading} tabIndex={-1}>
+            {t(mode === 'create' ? 'Name your crew' : 'Enter your invitation')}
+          </h2>
+          <form className="mission-form crew-onboarding-form" onSubmit={submit}>
+            <label>
+              {t(mode === 'create' ? 'Crew name' : 'Invitation code')}
+              <input
+                key={mode}
+                name="crew"
+                required
+                value={drafts[mode]}
+                onChange={(event) => setDrafts({ ...drafts, [mode]: event.target.value })}
+                maxLength={mode === 'create' ? 80 : 36}
+                spellCheck={false}
+                autoCapitalize={mode === 'join' ? 'none' : undefined}
+                disabled={busy}
+              />
+            </label>
+            {error && (
+              <p role="alert">
+                {t(
+                  mode === 'join'
+                    ? 'The invitation code is invalid or expired.'
+                    : 'Could not create the crew.',
+                )}
+              </p>
+            )}
+            <button className="button primary" disabled={busy}>
+              {t(busy ? 'Please wait…' : mode === 'create' ? 'Create crew' : 'Join crew')}
+            </button>
+          </form>
+        </>
+      ) : (
+        <>
+          <h2 ref={heading} tabIndex={-1}>
+            {t('Choose your path')}
+          </h2>
+          <div className="crew-directions">
+            {crewDirections.map(({ id, title, detail, icon: Icon }) => (
+              <button
+                type="button"
+                key={id}
+                className={'crew-direction crew-direction-' + id}
+                aria-label={t(title)}
+                aria-describedby={'crew-direction-detail-' + id}
+                onClick={() => changeDirection(id)}
+              >
+                <span className="crew-direction-icon" aria-hidden="true">
+                  <Icon size={22} />
+                </span>
+                <span className="crew-direction-arrow" aria-hidden="true">
+                  <ArrowUpRight size={20} />
+                </span>
+                <span className="crew-direction-copy">
+                  <strong>{t(title)}</strong>
+                  <span id={'crew-direction-detail-' + id}>{t(detail)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <button
+        className="crew-back crew-signout"
+        type="button"
+        disabled={busy}
+        onClick={() => void client.auth.signOut({ scope: 'local' })}
+      >
+        <LogOut size={15} /> {t('Sign out')}
+      </button>
     </AccountScreen>
   )
 }

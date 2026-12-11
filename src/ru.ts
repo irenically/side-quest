@@ -337,4 +337,10 @@ export const russian: Readonly<Record<string, string>> = {
   'Could not save your profile.': 'Не удалось сохранить профиль.',
   'Profile saved': 'Профиль сохранён',
   'Choose a JPG, PNG, or WebP image up to 10 MB.': 'Выбери изображение JPG, PNG или WebP размером до 10 МБ.',
+  'Choose your path': 'Выбери свой путь',
+  'Name your crew': 'Дай имя группировке',
+  'Enter your invitation': 'Вступление по коду',
+  'Name your crew and invite your people.': 'Дай ей имя и пригласи своих.',
+  'Use a code from someone already in the crew.': 'Введи код от участника группировки.',
+  'Back to choices': 'К выбору',
 }
