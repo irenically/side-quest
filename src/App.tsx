@@ -56,6 +56,7 @@ import { PetEditor, PetPortrait, petSpeciesLabel } from './PetEditor'
 import { invitationLink } from './invitations'
 import { PushSettings } from './PushSettings'
 import { ProfileEditor } from './ProfileEditor'
+import { Birthdays } from './Birthdays'
 import { AccountSettings } from './AccountSettings'
 import { MissionEditor } from './MissionEditor'
 import { MissionForm, type Draft } from './MissionForm'
@@ -248,6 +249,19 @@ export function App(
       window.history.replaceState(window.history.state, '', target)
     }
   }, [])
+  useEffect(() => {
+    const target = new URL(window.location.href)
+    if (!live || !target.searchParams.has('birthdays')) return
+    target.searchParams.delete('birthdays')
+    window.history.replaceState(window.history.state, '', target)
+    void navigate('/crew#birthdays', { replace: true })
+  }, [live, navigate])
+  useEffect(() => {
+    if (url.pathname === '/crew' && url.hash === '#birthdays') {
+      document.getElementById('birthdays')?.focus({ preventScroll: true })
+      document.getElementById('birthdays')?.scrollIntoView()
+    }
+  }, [url.pathname, url.hash])
   const [panel, setPanel] = useState<
     'settings' | 'home' | 'inbox' | 'contacts' | 'profile' | 'pet' | 'edit-pet'
   >()
@@ -911,6 +925,9 @@ export function App(
                     <button type="button" className="button" onClick={() => setPanel('pet')}>
                       <PawPrint size={18} /> {t('Add NPC contact')}
                     </button>
+                    <NavLink to="/crew#birthdays" className="button">
+                      {t('Birthdays')}
+                    </NavLink>
                     {inviteUrl && (
                       <div className="crew-invite">
                         <label>
@@ -981,6 +998,16 @@ export function App(
                   </button>
                 ))}
               </div>
+              {live && (
+                <Birthdays
+                  records={live.birthdays}
+                  players={players}
+                  player={player.id}
+                  now={now}
+                  save={live.saveBirthday}
+                  remove={live.removeBirthday}
+                />
+              )}
             </>
           )}
           {url.pathname === '/reputation' && (

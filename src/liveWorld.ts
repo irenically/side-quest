@@ -1,3 +1,4 @@
+import type { Birthday, BirthdayEdit } from './birthdays'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { MissionChanges } from './MissionEditor'
 import type { Action, Award, Favorite, Game, Mission } from './game'
@@ -147,7 +148,7 @@ export async function saveHomeBase(client: SupabaseClient, crew: string, [lng, l
 }
 
 export async function loadLiveWorld(client: SupabaseClient, user: string, crew: string) {
-  const [roster, rows, xp, places, pref, pets] = await Promise.all([
+  const [roster, rows, xp, places, pref, pets, birthdays] = await Promise.all([
     client
       .from('profiles')
       .select('id,nickname,display_name,avatar_path')
@@ -174,6 +175,11 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
       .eq('crew_id', crew)
       .order('name')
       .returns<PetRow[]>(),
+    client
+      .from('sq_birthdays')
+      .select('id,member_id,contact_name,birth_month,birth_day,remind_days')
+      .eq('crew_id', crew)
+      .returns<Birthday[]>(),
   ])
   const profiles = data(roster)
   const avatarPaths = profiles.flatMap((p) => (p.avatar_path ? [p.avatar_path] : []))
@@ -297,7 +303,7 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
     avatarPath: avatar_path,
     avatarUrl: portraitUrls.get(avatar_path) ?? undefined,
   }))
-  return { game, players, pets: contacts, homeBase }
+  return { game, players, pets: contacts, homeBase, birthdays: data(birthdays) }
 }
 
 export async function createLiveMission(
@@ -454,4 +460,21 @@ export async function editLiveMission(
   series: boolean,
 ) {
   return data(await client.rpc('sq_edit_mission', { mid: id, changes, scope_series: series })) as string
+}
+
+export async function saveBirthday(client: SupabaseClient, crew: string, edit: BirthdayEdit, id?: string) {
+  const fields = { ...edit, crew_id: crew }
+  if (id) {
+    data(
+      await client.from('sq_birthdays').update(fields).eq('crew_id', crew).eq('id', id).select('id').single(),
+    )
+  } else if (edit.member_id) {
+    data(await client.from('sq_birthdays').upsert(fields, { onConflict: 'crew_id,member_id' }))
+  } else {
+    data(await client.from('sq_birthdays').insert(fields))
+  }
+}
+
+export async function removeBirthday(client: SupabaseClient, crew: string, id: string) {
+  data(await client.from('sq_birthdays').delete().eq('crew_id', crew).eq('id', id).select('id').single())
 }

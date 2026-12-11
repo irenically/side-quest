@@ -31,12 +31,14 @@ test('shows a notification with a mission tag and ignores malformed payloads', a
   const waitUntil = vi.fn()
   handlers.get('push')?.({ data: { json: () => ({ mission: id, body: 'New side quest' }) }, waitUntil })
   await waitUntil.mock.calls[0][0]
-  expect(showNotification).toHaveBeenCalledWith('Side Quest', expect.objectContaining({
-    body: 'New side quest',
-    tag: 'side-quest:' + id,
-    data: { mission: id },
-  }))
-  handlers.get('push')?.({ data: { json: () => ({ mission: '//elsewhere.invalid', body: 'bad' }) }, waitUntil })
+  expect(showNotification).toHaveBeenCalledWith(
+    'Side Quest',
+    expect.objectContaining({ body: 'New side quest', tag: 'side-quest:' + id, data: { mission: id } }),
+  )
+  handlers.get('push')?.({
+    data: { json: () => ({ mission: '//elsewhere.invalid', body: 'bad' }) },
+    waitUntil,
+  })
   expect(showNotification).toHaveBeenCalledTimes(1)
 })
 
@@ -51,4 +53,18 @@ test('notification clicks navigate to a same-origin mission and leave the demo t
   expect(navigate).toHaveBeenCalledWith(origin + '/side-quest/?mission=' + id)
   expect(focus).toHaveBeenCalled()
   expect(openWindow).not.toHaveBeenCalled()
+})
+
+test('birthday notification clicks link to the shared birthday list', async () => {
+  const { handlers, showNotification, openWindow } = loadWorker()
+  const waitUntil = vi.fn()
+  handlers.get('push')?.({ data: { json: () => ({ birthday: id, body: 'Birthday coming up' }) }, waitUntil })
+  await waitUntil.mock.calls[0][0]
+  expect(showNotification).toHaveBeenCalledWith(
+    'Side Quest',
+    expect.objectContaining({ tag: 'side-quest:birthday:' + id, data: { birthday: id } }),
+  )
+  handlers.get('notificationclick')?.({ notification: { close() {}, data: { birthday: id } }, waitUntil })
+  await waitUntil.mock.calls[1][0]
+  expect(openWindow).toHaveBeenCalledWith(origin + '/side-quest/?birthdays=1')
 })

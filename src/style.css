@@ -1867,3 +1867,55 @@ input[type='checkbox'] {
   padding: 0;
   border: 0;
 }
+
+.birthdays {
+  display: grid;
+  gap: 14px;
+  margin-block: 24px;
+  border-top: 1px solid #49354e;
+  padding-block: 18px;
+  scroll-margin-top: 85px;
+}
+
+.birthdays h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.birthdays p {
+  color: #bfb0c9;
+  margin: 0;
+}
+
+.birthday-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.birthday-groups,
+.birthday-groups ul {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+}
+
+.birthday-row {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #3d3045;
+}
+
+.birthday-row small {
+  display: block;
+  color: #c5b4cd;
+}
+
+.birthday-form {
+  max-width: 560px;
+}

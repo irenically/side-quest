@@ -1,3 +1,4 @@
+import type { Birthday, BirthdayEdit } from './birthdays'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowUpRight, House, KeyRound, LogOut } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -24,6 +25,8 @@ import {
   stopLiveRepeat,
   loadCrew,
   loadLiveWorld,
+  saveBirthday,
+  removeBirthday,
   savePreferences,
   saveHomeBase,
   saveLiveProfile,
@@ -39,6 +42,9 @@ export type LiveAccess = {
   game: Game
   players: Player[]
   pets: Pet[]
+  birthdays: Birthday[]
+  saveBirthday: (edit: BirthdayEdit, id?: string) => Promise<void>
+  removeBirthday: (id: string) => Promise<void>
   homeBase?: [number, number]
   saveBase: (point: [number, number]) => Promise<void>
   crew: Crew
@@ -424,6 +430,11 @@ function GameSession({
         { event: 'UPDATE', schema: 'public', table: 'mission_templates', filter: 'crew_id=eq.' + crew.id },
         refresh,
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'sq_birthdays', filter: 'crew_id=eq.' + crew.id },
+        refresh,
+      )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mission_objectives' }, refresh)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, refresh)
       .on(
@@ -459,6 +470,14 @@ function GameSession({
         .then(() => savePreferences(client, game))
         .catch(() => setPreferenceError(true))
       return game
+    },
+    async saveBirthday(edit, id) {
+      await saveBirthday(client, crew.id, edit, id)
+      refresh()
+    },
+    async removeBirthday(id) {
+      await removeBirthday(client, crew.id, id)
+      refresh()
     },
     async leaveCrew() {
       await leaveLiveCrew(client)

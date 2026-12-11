@@ -514,4 +514,94 @@ assert.equal(await scalar('select count(*) from public.crews where id=$1', [crew
 console.log(
   'Account and mission changes verified: one-time recovery, owner-only edits, frozen progress and equal crew exit.',
 )
+
+await p.exec('reset role')
+await p.exec(
+  readFileSync(new URL('../supabase/migrations/20261211145805_crew_birthdays.sql', import.meta.url), 'utf8'),
+)
+await as(first)
+const crewBirthday = await scalar(
+  'insert into public.sq_birthdays(crew_id,member_id,birth_month,birth_day) values($1,$2,2,29) returning id',
+  [household, first],
+)
+const lovedBirthday = await scalar(
+  "insert into public.sq_birthdays(crew_id,contact_name,birth_month,birth_day,remind_days) values($1,'Aunt May',1,2,7) returning id",
+  [household],
+)
+await assert.rejects(
+  scalar(
+    "insert into public.sq_birthdays(crew_id,contact_name,birth_month,birth_day) values($1,'Invalid',2,30) returning id",
+    [household],
+  ),
+)
+const birthdayDevice = `insert into public.sq_push_devices(endpoint,p256dh,auth,timezone,quiet_from,quiet_to,birthdays)
+  values($1,$2,$3,$4,$5,$6,true) returning id`
+const firstDevice = await scalar(birthdayDevice, [
+  'https://fcm.googleapis.com/fcm/send/first-birthdays',
+  'A'.repeat(87),
+  'B'.repeat(22),
+  'UTC',
+  '00:00',
+  '00:00',
+])
+await as(second)
+assert.equal(await scalar('select count(*) from public.sq_birthdays where crew_id=$1', [household]), 2)
+assert.equal(
+  (await p.query('update public.sq_birthdays set birth_day=28 where id=$1 returning id', [crewBirthday])).rows
+    .length,
+  0,
+)
+assert.equal(
+  (
+    await p.query("update public.sq_birthdays set contact_name='May' where id=$1 returning id", [
+      lovedBirthday,
+    ])
+  ).rows.length,
+  1,
+)
+await assert.rejects(scalar('select count(*) from public.sq_claim_birthday_push()'))
+const secondDevice = await scalar(birthdayDevice, [
+  'https://fcm.googleapis.com/fcm/send/second-birthdays',
+  'A'.repeat(87),
+  'B'.repeat(22),
+  'America/New_York',
+  '08:00',
+  '10:00',
+])
+await as(third)
+assert.equal(await scalar('select count(*) from public.sq_birthdays where crew_id=$1', [household]), 0)
+await assert.rejects(
+  scalar(
+    "insert into public.sq_birthdays(crew_id,contact_name,birth_month,birth_day) values($1,'Outsider',1,2) returning id",
+    [household],
+  ),
+)
+await p.exec('reset role')
+assert.equal(await scalar('select private.sq_birthday_on(2031,2,29)::text'), '2031-02-28')
+assert.equal(await scalar('select private.sq_birthday_on(2032,2,29)::text'), '2032-02-29')
+const claimBirthday =
+  'select device_id,birthday_id,occurrence::text as occurrence from private.sq_claim_birthday_push($1)'
+assert.deepEqual((await p.query(claimBirthday, ['2030-12-26T08:59Z'])).rows, [])
+assert.deepEqual((await p.query(claimBirthday, ['2030-12-26T09:00Z'])).rows, [
+  { device_id: firstDevice, birthday_id: lovedBirthday, occurrence: '2031-01-02' },
+])
+await scalar("select private.sq_finish_birthday_push($1,$2,'2031-01-02',1,'sent')", [
+  firstDevice,
+  lovedBirthday,
+])
+assert.deepEqual((await p.query(claimBirthday, ['2030-12-26T14:30Z'])).rows, [])
+assert.deepEqual((await p.query(claimBirthday, ['2030-12-26T15:00Z'])).rows, [
+  { device_id: secondDevice, birthday_id: lovedBirthday, occurrence: '2031-01-02' },
+])
+assert.deepEqual((await p.query(claimBirthday, ['2030-12-26T15:00Z'])).rows, [])
+assert.deepEqual((await p.query(claimBirthday, ['2031-02-21T15:00Z'])).rows, [
+  { device_id: secondDevice, birthday_id: crewBirthday, occurrence: '2031-02-28' },
+])
+await as(second)
+await p.query('update public.sq_push_devices set birthdays=false where id=$1', [secondDevice])
+await p.exec('reset role')
+assert.deepEqual((await p.query(claimBirthday, ['2032-02-22T15:00Z'])).rows, [])
+console.log(
+  'Birthday dates and reminders verified: crew privacy, personal date ownership, year boundaries, leap days, quiet hours, per-device opt-in and deduplication.',
+)
 await p.close()

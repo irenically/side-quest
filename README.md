@@ -82,3 +82,7 @@ The Pages workflow uses the configured public Supabase URL and publishable key w
 - **Android**. Open Side Quest in Chrome, open the three-dot menu, and tap **Add to Home screen → Install** if offered. Confirm and open the new icon.
 
 After signing in, open **My profile → Settings → Push notifications** to opt in on that device. Send an incoming side quest from a second account to try it. The delivery worker checks once a minute. Scheduled mission pushes also require the mission’s **Announce this mission** option. Notification text stays generic on the lock screen.
+
+### Birthdays
+
+Open **Crew → Birthdays** to set your own date or add someone close to the crew. Only a name and month/day are needed for a loved one. Crew members can view the shared list. Each member manages their own birthday, and crew members can update shared contacts. Pick a reminder from 1, 3, 7, 14, or 30 days before the date. On each device, enable **Birthday reminders** in **Settings → Push notifications**. Reminders start at 09:00 in the device time zone and respect quiet hours. February 29 is observed on February 28 in ordinary years.

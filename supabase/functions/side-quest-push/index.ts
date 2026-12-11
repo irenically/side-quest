@@ -10,14 +10,15 @@ const allowedHost =
   /^(?:fcm\.googleapis\.com|(?:[a-z0-9-]+\.)*push\.services\.mozilla\.com|(?:[a-z0-9-]+\.)+push\.apple\.com|(?:[a-z0-9-]+\.)+notify\.windows\.com)$/
 type Job = {
   device_id: string
-  mission_id: string
-  kind: 'request' | 'scheduled'
   endpoint: string
   p256dh: string
   auth: string
   locale: 'en' | 'ru'
   attempts: number
 }
+
+type MissionJob = Job & { mission_id: string; kind: 'request' | 'scheduled' }
+type BirthdayJob = Job & { birthday_id: string; occurrence: string }
 
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return new Response(null, { status: 405 })
@@ -30,9 +31,11 @@ Deno.serve(async (request) => {
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual))
     return new Response(null, { status: 401 })
 
-  const { data, error } = await admin.rpc('sq_claim_push')
-  if (error) return new Response(null, { status: 503 })
-  const jobs = data as Job[]
+  const [missions, birthdays] = await Promise.all([
+    admin.rpc('sq_claim_push'),
+    admin.rpc('sq_claim_birthday_push'),
+  ])
+  const jobs = [...((missions.data ?? []) as MissionJob[]), ...((birthdays.data ?? []) as BirthdayJob[])]
   for (let i = 0; i < jobs.length; i += 8) {
     await Promise.all(
       jobs.slice(i, i + 8).map(async (job) => {
@@ -49,16 +52,22 @@ Deno.serve(async (request) => {
             outcome = 'gone'
           else {
             const body =
-              job.locale === 'ru'
-                ? job.kind === 'request'
-                  ? 'Тебе прислали сайд-квест.'
-                  : 'Открылось задание.'
-                : job.kind === 'request'
-                  ? 'You received a side quest.'
-                  : 'A mission is available.'
+              'birthday_id' in job
+                ? job.locale === 'ru'
+                  ? 'Скоро день рождения. Есть время подготовиться.'
+                  : 'A birthday is coming up. Time to get ready.'
+                : job.locale === 'ru'
+                  ? job.kind === 'request'
+                    ? 'Тебе прислали сайд-квест.'
+                    : 'Открылось задание.'
+                  : job.kind === 'request'
+                    ? 'You received a side quest.'
+                    : 'A mission is available.'
+            const payload =
+              'birthday_id' in job ? { birthday: job.birthday_id, body } : { mission: job.mission_id, body }
             await webPush.sendNotification(
               { endpoint: job.endpoint, keys: { p256dh: job.p256dh, auth: job.auth } },
-              JSON.stringify({ mission: job.mission_id, body }),
+              JSON.stringify(payload),
               {
                 TTL: 900,
                 timeout: 8000,
@@ -76,15 +85,18 @@ Deno.serve(async (request) => {
           if (status === 404 || status === 410) outcome = 'gone'
           else if (status && status < 500 && status !== 429) outcome = 'failed'
         }
-        const { error } = await admin.rpc('sq_finish_push', {
-          device: job.device_id,
-          mission: job.mission_id,
-          attempt: job.attempts,
-          outcome,
-        })
+        const common = { device: job.device_id, attempt: job.attempts, outcome }
+        const { error } =
+          'birthday_id' in job
+            ? await admin.rpc('sq_finish_birthday_push', {
+                ...common,
+                birthday: job.birthday_id,
+                day: job.occurrence,
+              })
+            : await admin.rpc('sq_finish_push', { ...common, mission: job.mission_id })
         if (error) console.error('Push job settlement failed', error.code)
       }),
     )
   }
-  return Response.json({ processed: jobs.length })
+  return Response.json({ processed: jobs.length }, { status: missions.error || birthdays.error ? 503 : 200 })
 })

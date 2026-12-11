@@ -46,7 +46,7 @@ self.addEventListener('fetch', (event) => {
   }
 })
 
-const missionId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+const recordId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 self.addEventListener('push', (event) => {
   let payload
   try {
@@ -54,28 +54,26 @@ self.addEventListener('push', (event) => {
   } catch {
     return
   }
-  if (
-    typeof payload?.mission !== 'string' ||
-    !missionId.test(payload.mission) ||
-    typeof payload.body !== 'string'
-  )
-    return
+  const birthday = typeof payload?.birthday === 'string' && recordId.test(payload.birthday)
+  const mission = typeof payload?.mission === 'string' && recordId.test(payload.mission)
+  if ((!birthday && !mission) || typeof payload.body !== 'string') return
   event.waitUntil(
     self.registration.showNotification('Side Quest', {
       body: payload.body.slice(0, 120),
       icon: base + 'icon-192.png',
-      tag: 'side-quest:' + payload.mission,
-      data: { mission: payload.mission },
+      tag: birthday ? 'side-quest:birthday:' + payload.birthday : 'side-quest:' + payload.mission,
+      data: birthday ? { birthday: payload.birthday } : { mission: payload.mission },
     }),
   )
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const id = event.notification.data?.mission
-  if (typeof id !== 'string' || !missionId.test(id)) return
+  const { mission, birthday } = event.notification.data ?? {}
   const target = new URL(base, self.location.origin)
-  target.searchParams.set('mission', id)
+  if (typeof birthday === 'string' && recordId.test(birthday)) target.searchParams.set('birthdays', '1')
+  else if (typeof mission === 'string' && recordId.test(mission)) target.searchParams.set('mission', mission)
+  else return
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
