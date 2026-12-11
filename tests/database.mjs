@@ -265,4 +265,94 @@ assert.equal(
 console.log(
   'Crew-wide Home Base, private portraits, and pet deletion with preserved mission history verified.',
 )
+await p.exec('reset role')
+await p.exec(
+  readFileSync(new URL('../supabase/migrations/20261211140020_live_recurrence.sql', import.meta.url), 'utf8'),
+)
+assert.equal(
+  await scalar("select private.sq_repeat_instant('2026-03-08 02:30','America/New_York')::text"),
+  '2026-03-08 07:30:00+00',
+)
+assert.equal(
+  await scalar("select private.sq_repeat_instant('2026-11-01 01:30','America/New_York')::text"),
+  '2026-11-01 05:30:00+00',
+)
+assert.equal(
+  await scalar(
+    "select private.sq_repeat_next('2026-12-11T23:00Z','2026-12-11','custom',array[1,3],'08:00','UTC')::text",
+  ),
+  '2026-12-14 08:00:00+00',
+)
+assert.equal(
+  await scalar(
+    "select private.sq_repeat_next('2026-12-11T23:00Z','2026-12-11','weekly','{}','20:00','UTC')::text",
+  ),
+  '2026-12-18 20:00:00+00',
+)
+assert.equal(
+  await scalar(
+    "select private.sq_repeat_end('2026-12-11T23:00Z','2026-12-12T23:00Z','23:00','01:00','UTC')::text",
+  ),
+  '2026-12-12 01:00:00+00',
+)
+
+const repeat = `select public.sq_create_recurring(
+  $1,'Shared daily','', 'pet',50,$2::uuid[],'home',$3,false,current_date+1,
+  null,null,null,array['Refill water'],false,false,false,null,'daily','{}','19:00',null,'UTC')`
+await as(nova)
+const occurrence = await scalar(repeat, [crew, [nova, jax], false])
+const series = await scalar('select template_id from public.mission_instances where id=$1', [occurrence])
+await assert.rejects(scalar(repeat, [crew, [nova, third], false]))
+const privateOccurrence = await scalar(repeat, [crew, [nova], true])
+const privateSeries = await scalar('select template_id from public.mission_instances where id=$1', [
+  privateOccurrence,
+])
+await p.exec('reset role')
+const release = await scalar('select release_at::text from public.mission_instances where id=$1', [
+  occurrence,
+])
+assert.equal(await scalar('select private.sq_generate_repeats($1)', [release]), 2)
+assert.equal(await scalar('select private.sq_generate_repeats($1)', [release]), 0)
+const next = await scalar('select id from public.mission_instances where template_id=$1 and id<>$2', [
+  series,
+  occurrence,
+])
+assert.equal(await scalar('select count(*) from public.mission_objectives where mission_id=$1', [next]), 1)
+assert.equal(await scalar('select count(*) from public.mission_participants where mission_id=$1', [next]), 2)
+
+await as(jax)
+assert.equal(await scalar('select count(*) from public.mission_instances where template_id=$1', [series]), 2)
+assert.equal(await scalar('select count(*) from public.mission_templates where id=$1', [privateSeries]), 0)
+assert.equal(
+  await scalar('select count(*) from public.mission_instances where template_id=$1', [privateSeries]),
+  0,
+)
+await assert.rejects(scalar('select private.sq_generate_repeats(now())'))
+await assert.rejects(scalar('select public.sq_stop_repeat($1)', [series]))
+await as(third)
+assert.equal(await scalar('select count(*) from public.mission_templates where id=$1', [series]), 0)
+await assert.rejects(scalar('select public.sq_stop_repeat($1)', [series]))
+await assert.rejects(scalar(repeat, [crew, [third], true]))
+
+// Use a synthetic past release to exercise completion without waiting until tomorrow.
+await p.exec('reset role')
+await p.query("update public.mission_instances set release_at=now()-interval '1 minute' where id=$1", [
+  occurrence,
+])
+await as(jax)
+await scalar('select public.sq_set_objective($1,1,true)', [occurrence])
+assert.equal(await scalar("select public.mission_action($1,'complete')", [occurrence]), 'completed')
+assert.equal(await scalar("select public.mission_action($1,'complete')", [occurrence]), 'completed')
+assert.equal(await scalar('select count(*) from public.xp_transactions where mission_id=$1', [occurrence]), 1)
+await as(nova)
+await scalar('select public.sq_stop_repeat($1)', [series])
+assert.equal(
+  await scalar('select state from public.mission_instances where id=$1', [occurrence]),
+  'completed',
+)
+assert.equal(await scalar('select state from public.mission_instances where id=$1', [next]), 'cancelled')
+assert.equal(await scalar('select next_release from public.mission_templates where id=$1', [series]), null)
+console.log(
+  'Live recurrence verified: local weekdays and DST, idempotent generation, shared XP, privacy, and stopping future repeats.',
+)
 await p.close()

@@ -287,6 +287,18 @@ export function App(
       setBusy(false)
     }
   }
+  const stopRepeat = async (series: string) => {
+    if (!live || busy || !window.confirm(t('Stop future repeats? Existing progress is kept.'))) return
+    setBusy(true)
+    try {
+      await live.stopRepeat(series)
+      setToast(t('Future repeats stopped.'))
+    } catch {
+      setToast(t('Could not stop repeats.'))
+    } finally {
+      setBusy(false)
+    }
+  }
   const toggleObjective = async (mission: Mission, index: number, checked: boolean) => {
     if (busy) return
     if (live) {
@@ -456,6 +468,7 @@ export function App(
       deadline: scheduled(data.deadline),
       preferred: scheduled(data.preferred),
       recurrence: data.recurrence || undefined,
+      repeatStart: data.repeatStart || undefined,
       reset: data.reset || undefined,
       timezone: data.timezone || undefined,
       weekdays: data.weekdays,
@@ -1118,6 +1131,18 @@ export function App(
                   {' ' + t('XP')}
                 </strong>
               </div>
+              {live && mission.recurrence && (
+                <p className="date">
+                  {t(
+                    mission.recurrence === 'daily'
+                      ? 'Daily'
+                      : mission.recurrence === 'weekly'
+                        ? 'Weekly'
+                        : 'Selected weekdays',
+                  )}
+                  {mission.timezone && ' · ' + mission.timezone}
+                </p>
+              )}
               {mission.release && stateOf(mission) === 'upcoming' && (
                 <p className="date">
                   <Clock3 size={14} />
@@ -1209,6 +1234,15 @@ export function App(
                 {mission.owner === player.id && !terminal.includes(stateOf(mission)) && (
                   <button className="button" onClick={() => action(mission, 'cancel')}>
                     {t('Cancel mission')}
+                  </button>
+                )}
+                {live && mission.template && mission.owner === player.id && !mission.repeatStopped && (
+                  <button
+                    className="button"
+                    disabled={busy}
+                    onClick={() => void stopRepeat(mission.template!)}
+                  >
+                    {t('Stop repeats')}
                   </button>
                 )}
                 {terminal.includes(stateOf(mission)) && stateOf(mission) !== 'archived' && (

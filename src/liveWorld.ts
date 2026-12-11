@@ -38,6 +38,13 @@ type ProfileRow = { id: string; nickname: string; display_name: string | null; a
 type MissionRow = {
   id: string
   owner_id: string
+  template_id: string | null
+  occurrence_key: string | null
+  mission_templates: {
+    definition: { cadence?: Mission['recurrence'] }
+    next_release: string | null
+    timezone: string
+  } | null
   title: string
   description: string
   category: Mission['category']
@@ -141,7 +148,7 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
     client
       .from('mission_instances')
       .select(
-        '*,mission_participants(player_id),mission_completions(player_id),mission_objectives(ordinal,title,completed_at)',
+        '*,mission_templates(definition,next_release,timezone),mission_participants(player_id),mission_completions(player_id),mission_objectives(ordinal,title,completed_at)',
       )
       .eq('crew_id', crew)
       .order('release_at', { ascending: false })
@@ -188,6 +195,7 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
     const favorite = favorites.find((p) => p.id === m.location_id)
     const assigned = m.mission_participants.map((p) => p.player_id)
     const sent = !assigned.includes(m.owner_id)
+    const recurrence = m.mission_templates?.definition.cadence
     return {
       id: m.id,
       owner: m.owner_id,
@@ -205,13 +213,28 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
       release: m.release_at,
       deadline: m.deadline_at ?? undefined,
       preferred: m.preferred_at ?? undefined,
+      recurrence,
+      template: m.template_id ?? undefined,
+      occurrence: m.occurrence_key ?? undefined,
+      timezone: m.mission_templates?.timezone,
+      repeatStopped: m.mission_templates?.next_release === null,
       private: m.private,
       rule: m.completion_rule,
       sequential: m.sequential,
       notify: m.notify,
       petId: m.pet_id ?? undefined,
       contact: sent ? (m.owner_id === user ? assigned[0] : m.owner_id) : undefined,
-      kind: sent ? 'request' : assigned.length > 1 ? 'coop' : m.category === 'pet' ? 'pet' : 'personal',
+      kind: sent
+        ? 'request'
+        : assigned.length > 1
+          ? 'coop'
+          : m.category === 'pet'
+            ? 'pet'
+            : recurrence === 'daily'
+              ? 'daily'
+              : recurrence === 'weekly'
+                ? 'weekly'
+                : 'personal',
       done: m.mission_completions.map((p) => p.player_id),
       objectives: m.mission_objectives
         .sort((a, b) => a.ordinal - b.ordinal)
@@ -269,30 +292,52 @@ export async function createLiveMission(
   m: Mission,
   saveLocation: boolean,
 ) {
+  const args = {
+    crew,
+    label: m.title,
+    details: m.description,
+    kind: m.category,
+    reward: m.xp,
+    recipients: m.assigned,
+    scope: m.place,
+    restricted: m.private ?? false,
+    require_all: m.rule === 'all',
+    lat: m.point?.[1] ?? null,
+    lng: m.point?.[0] ?? null,
+    location_label: m.location ?? null,
+    objectives: m.objectives?.map((item) => item.title) ?? [],
+    sequential: m.sequential ?? false,
+    notify: m.notify ?? false,
+    save_location: saveLocation,
+  }
+  if (m.recurrence) {
+    data(
+      await client.rpc('sq_create_recurring', {
+        ...args,
+        pet: m.petId ?? null,
+        start_day: m.repeatStart ?? null,
+        cadence: m.recurrence,
+        weekdays: m.weekdays ?? [],
+        clock: m.reset,
+        close_clock: m.endTime ?? null,
+        zone: m.timezone,
+      }),
+    )
+    return
+  }
   data(
     await client.rpc('sq_create_mission', {
-      crew,
-      label: m.title,
-      details: m.description,
-      kind: m.category,
-      reward: m.xp,
-      recipients: m.assigned,
-      scope: m.place,
-      restricted: m.private ?? false,
-      require_all: m.rule === 'all',
+      ...args,
       starts: m.release ?? null,
       closes: m.deadline ?? null,
       preferred: m.preferred ?? null,
-      lat: m.point?.[1] ?? null,
-      lng: m.point?.[0] ?? null,
-      location_label: m.location ?? null,
-      objectives: m.objectives?.map((item) => item.title) ?? [],
-      sequential: m.sequential ?? false,
-      notify: m.notify ?? false,
-      save_location: saveLocation,
       ...(m.petId ? { pet: m.petId } : {}),
     }),
   )
+}
+
+export async function stopLiveRepeat(client: SupabaseClient, series: string) {
+  data(await client.rpc('sq_stop_repeat', { series }))
 }
 
 export async function liveMissionAction(client: SupabaseClient, id: string, action: Action) {

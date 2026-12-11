@@ -15,6 +15,7 @@ import {
   joinCrew,
   liveMissionAction,
   liveObjective,
+  stopLiveRepeat,
   loadCrew,
   loadLiveWorld,
   savePreferences,
@@ -37,6 +38,7 @@ export type LiveAccess = {
   crew: Crew
   update: (fn: (game: Game) => Game) => Game
   refresh: () => void
+  stopRepeat: (series: string) => Promise<void>
   missionAction: (id: string, action: Action) => Promise<Game>
   createMission: (mission: Mission, saveLocation: boolean) => Promise<void>
   objective: (id: string, index: number, checked: boolean) => Promise<void>
@@ -335,6 +337,11 @@ function GameSession({ client, user, crew }: { client: SupabaseClient; user: str
         { event: '*', schema: 'public', table: 'saved_locations', filter: 'crew_id=eq.' + crew.id },
         refresh,
       )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'mission_templates', filter: 'crew_id=eq.' + crew.id },
+        refresh,
+      )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mission_objectives' }, refresh)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, refresh)
       .on(
@@ -370,6 +377,10 @@ function GameSession({ client, user, crew }: { client: SupabaseClient; user: str
         .then(() => savePreferences(client, game))
         .catch(() => setPreferenceError(true))
       return game
+    },
+    async stopRepeat(series) {
+      await stopLiveRepeat(client, series)
+      refresh()
     },
     async missionAction(id, action) {
       await liveMissionAction(client, id, action)

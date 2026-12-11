@@ -34,6 +34,8 @@ export interface Mission {
   endTime?: string
   occurrence?: string
   template?: string
+  repeatStopped?: boolean
+  repeatStart?: string
   private?: boolean
   rule?: 'all' | 'shared'
   done?: string[]

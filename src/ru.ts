@@ -98,6 +98,14 @@ export const russian: Readonly<Record<string, string>> = {
   'Quiet hours start': 'Начало часов тишины',
   'Quiet in the district for now.': 'В районе пока тихо.',
   REPUTATION: 'РЕПУТАЦИЯ',
+  'Start on or after': 'Начать не раньше',
+  'Each occurrence closes when the next one opens unless you set an earlier cutoff.':
+    'Текущее задание закрывается при открытии следующего. Можно выбрать время закрытия раньше.',
+  'Stop repeats': 'Остановить повторы',
+  'Stop future repeats? Existing progress is kept.':
+    'Остановить будущие повторы? Текущий прогресс сохранится.',
+  'Future repeats stopped.': 'Будущие повторы остановлены.',
+  'Could not stop repeats.': 'Не удалось остановить повторы.',
   Recurrence: 'Повторение',
   'Recurring only': 'Только повторяющиеся',
   'Recurring release time': 'Время начала повторов',

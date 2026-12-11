@@ -29,6 +29,7 @@ const schema = z
     release: z.string().optional(),
     deadline: z.string().optional(),
     preferred: z.string().optional(),
+    repeatStart: z.string().optional(),
     recurrence: z.enum(['', 'daily', 'weekly', 'custom']).optional(),
     weekdays: z.array(z.number()).optional(),
     reset: z.string().optional(),
@@ -100,6 +101,7 @@ export function MissionForm({
     },
   })
   const values = useWatch({ control })
+  const liveRepeat = live && !!values.recurrence
   return (
     <form className="mission-form" onSubmit={handleSubmit(onSubmit)}>
       <label>
@@ -233,72 +235,93 @@ export function MissionForm({
           )}
           <div className="form-row">
             <label>
-              {t('Release date and time')}
-              <input type="datetime-local" {...register('release')} />
-            </label>
-            <label>
-              {t('Preferred time')}
-              <input type="datetime-local" {...register('preferred')} />
-            </label>
-            <label>
-              {t('Deadline')}
-              <input type="datetime-local" {...register('deadline')} />
-              <small>{errors.deadline?.message && t(errors.deadline.message)}</small>
-            </label>
-          </div>
-          {!live && (
-            <>
-              <label>
-                {t('Recurrence')}
-                <select {...register('recurrence')}>
-                  <option value="">{t('One time')}</option>
-                  <option value="daily">{t('Daily')}</option>
-                  <option value="weekly">{t('Weekly')}</option>
-                  <option value="custom">{t('Selected weekdays')}</option>
-                </select>
-              </label>
-              {values.recurrence && (
-                <>
-                  <div className="form-row">
-                    <label>
-                      {t('Recurring release time')}
-                      <input type="time" {...register('reset')} />
-                    </label>
-                    <label>
-                      {t('Time window ends')}
-                      <input type="time" {...register('endTime')} />
-                    </label>
-                    <label>
-                      {t('Time zone')}
-                      <input {...register('timezone')} />
-                      <small>{errors.timezone?.message && t(errors.timezone.message)}</small>
-                    </label>
-                  </div>
-                  {values.recurrence === 'custom' && (
-                    <div className="weekdays">
-                      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => (
-                        <label key={t(d)}>
-                          <input
-                            type="checkbox"
-                            checked={values.weekdays?.includes(i + 1) || false}
-                            onChange={(e) => {
-                              const days = getValues('weekdays') || []
-                              setValue(
-                                'weekdays',
-                                e.target.checked ? [...days, i + 1] : days.filter((x) => x !== i + 1),
-                              )
-                            }}
-                          />
-                          {t(d)}
-                        </label>
-                      ))}
-                      <small>{errors.weekdays?.message && t(errors.weekdays.message)}</small>
-                    </div>
-                  )}
-                </>
+              {t(liveRepeat ? 'Start on or after' : 'Release date and time')}
+              {liveRepeat ? (
+                <input type="date" {...register('repeatStart')} />
+              ) : (
+                <input type="datetime-local" {...register('release')} />
               )}
-            </>
-          )}
+            </label>
+            {!liveRepeat && (
+              <label>
+                {t('Preferred time')}
+                <input type="datetime-local" {...register('preferred')} />
+              </label>
+            )}
+            {!liveRepeat && (
+              <label>
+                {t('Deadline')}
+                <input type="datetime-local" {...register('deadline')} />
+                <small>{errors.deadline?.message && t(errors.deadline.message)}</small>
+              </label>
+            )}
+          </div>
+          <>
+            <label>
+              {t('Recurrence')}
+              <select
+                {...register('recurrence', {
+                  onChange: (event) => {
+                    if (live && event.target.value) {
+                      setValue('release', '')
+                      setValue('deadline', '')
+                      setValue('preferred', '')
+                    }
+                  },
+                })}
+              >
+                <option value="">{t('One time')}</option>
+                <option value="daily">{t('Daily')}</option>
+                <option value="weekly">{t('Weekly')}</option>
+                <option value="custom">{t('Selected weekdays')}</option>
+              </select>
+            </label>
+            {values.recurrence && (
+              <>
+                <div className="form-row">
+                  <label>
+                    {t('Recurring release time')}
+                    <input type="time" {...register('reset')} required={liveRepeat} />
+                  </label>
+                  <label>
+                    {t('Time window ends')}
+                    <input type="time" {...register('endTime')} />
+                  </label>
+                  <label>
+                    {t('Time zone')}
+                    <input {...register('timezone')} required={liveRepeat} />
+                    <small>{errors.timezone?.message && t(errors.timezone.message)}</small>
+                  </label>
+                </div>
+                {liveRepeat && (
+                  <small>
+                    {t('Each occurrence closes when the next one opens unless you set an earlier cutoff.')}
+                  </small>
+                )}
+                {values.recurrence === 'custom' && (
+                  <div className="weekdays">
+                    {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => (
+                      <label key={t(d)}>
+                        <input
+                          type="checkbox"
+                          checked={values.weekdays?.includes(i + 1) || false}
+                          onChange={(e) => {
+                            const days = getValues('weekdays') || []
+                            setValue(
+                              'weekdays',
+                              e.target.checked ? [...days, i + 1] : days.filter((x) => x !== i + 1),
+                            )
+                          }}
+                        />
+                        {t(d)}
+                      </label>
+                    ))}
+                    <small>{errors.weekdays?.message && t(errors.weekdays.message)}</small>
+                  </div>
+                )}
+              </>
+            )}
+          </>
           <label>
             {t('Objectives')}
             <textarea rows={2} placeholder={t('One objective per line')} {...register('objectives')} />
