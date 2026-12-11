@@ -18,7 +18,11 @@ type Job = {
 }
 
 type MissionJob = Job & { mission_id: string; kind: 'request' | 'scheduled' }
-type BirthdayJob = Job & { birthday_id: string; occurrence: string }
+type BirthdayJob = Job & {
+  birthday_id: string
+  occurrence: string
+  occasion_kind: 'birthday' | 'anniversary' | 'holiday'
+}
 
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return new Response(null, { status: 405 })
@@ -33,7 +37,7 @@ Deno.serve(async (request) => {
 
   const [missions, birthdays] = await Promise.all([
     admin.rpc('sq_claim_push'),
-    admin.rpc('sq_claim_birthday_push'),
+    admin.rpc('sq_claim_occasion_push'),
   ])
   const jobs = [...((missions.data ?? []) as MissionJob[]), ...((birthdays.data ?? []) as BirthdayJob[])]
   for (let i = 0; i < jobs.length; i += 8) {
@@ -53,9 +57,20 @@ Deno.serve(async (request) => {
           else {
             const body =
               'birthday_id' in job
-                ? job.locale === 'ru'
-                  ? 'Скоро день рождения. Есть время подготовиться.'
-                  : 'A birthday is coming up. Time to get ready.'
+                ? {
+                    birthday: {
+                      ru: 'Скоро день рождения. Есть время подготовиться.',
+                      en: 'A birthday is coming up. Time to get ready.',
+                    },
+                    anniversary: {
+                      ru: 'Скоро годовщина. Есть время подготовиться.',
+                      en: 'An anniversary is coming up. Time to get ready.',
+                    },
+                    holiday: {
+                      ru: 'Скоро праздник. Есть время подготовиться.',
+                      en: 'A holiday is coming up. Time to get ready.',
+                    },
+                  }[job.occasion_kind][job.locale]
                 : job.locale === 'ru'
                   ? job.kind === 'request'
                     ? 'Тебе прислали сайд-квест.'

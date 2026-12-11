@@ -46,11 +46,12 @@ export function PushSettings() {
         if (!active) return
         setState(next)
         if (next?.device) {
-          const { requests, scheduled, birthdays, quiet_from, quiet_to } = next.device
+          const { requests, scheduled, birthdays, occasions, quiet_from, quiet_to } = next.device
           setPreferences({
             requests,
             scheduled,
             birthdays,
+            occasions,
             quiet_from: quiet_from.slice(0, 5),
             quiet_to: quiet_to.slice(0, 5),
           })
@@ -142,6 +143,15 @@ export function PushSettings() {
               onChange={(e) => setPreferences({ ...preferences, birthdays: e.target.checked })}
             />
             {t('Birthday reminders')}
+          </label>
+          <label className="objective">
+            <input
+              type="checkbox"
+              checked={preferences.occasions}
+              disabled={busy}
+              onChange={(e) => setPreferences({ ...preferences, occasions: e.target.checked })}
+            />
+            {t('Anniversary and holiday reminders')}
           </label>
 
           <div className="form-row">

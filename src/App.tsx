@@ -926,7 +926,7 @@ export function App(
                       <PawPrint size={18} /> {t('Add NPC contact')}
                     </button>
                     <NavLink to="/crew#birthdays" className="button">
-                      {t('Birthdays')}
+                      {t('Important dates')}
                     </NavLink>
                     {inviteUrl && (
                       <div className="crew-invite">
@@ -1001,6 +1001,7 @@ export function App(
               {live && (
                 <Birthdays
                   records={live.birthdays}
+                  holidays={live.holidays}
                   players={players}
                   player={player.id}
                   now={now}

@@ -4,6 +4,7 @@ export type PushPreferences = {
   requests: boolean
   scheduled: boolean
   birthdays: boolean
+  occasions: boolean
   quiet_from: string
   quiet_to: string
 }
@@ -11,6 +12,7 @@ export const defaultPushPreferences: PushPreferences = {
   requests: true,
   scheduled: true,
   birthdays: true,
+  occasions: false,
   quiet_from: '23:00',
   quiet_to: '07:00',
 }
@@ -25,7 +27,7 @@ export async function loadPushDevice() {
     subscription
       ? liveClient
           .from('sq_push_devices')
-          .select('endpoint,requests,scheduled,birthdays,quiet_from,quiet_to')
+          .select('endpoint,requests,scheduled,birthdays,occasions,quiet_from,quiet_to')
           .eq('endpoint', subscription.endpoint)
           .maybeSingle<PushDevice>()
       : Promise.resolve({ data: null, error: null }),

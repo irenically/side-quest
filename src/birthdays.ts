@@ -1,9 +1,14 @@
+import type { HolidayCode } from './lithuanianCalendar'
+
 export type BirthdayEdit = {
   member_id: string | null
   contact_name: string | null
   birth_month: number
   birth_day: number
   remind_days: number | null
+  occasion_kind: 'birthday' | 'anniversary' | 'holiday'
+  occasion_year: number | null
+  holiday_code: HolidayCode | null
 }
 
 export type Birthday = BirthdayEdit & { id: string }

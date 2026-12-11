@@ -604,4 +604,51 @@ assert.deepEqual((await p.query(claimBirthday, ['2032-02-22T15:00Z'])).rows, [])
 console.log(
   'Birthday dates and reminders verified: crew privacy, personal date ownership, year boundaries, leap days, quiet hours, per-device opt-in and deduplication.',
 )
+
+await p.exec('reset role')
+await p.exec(
+  readFileSync(new URL('../supabase/migrations/20261211155711_crew_occasions.sql', import.meta.url), 'utf8'),
+)
+await as(first)
+const lithuania = await p.query('select code,holiday_date::text from public.sq_lithuanian_days(2026)')
+const year2026 = lithuania.rows.filter((row) => row.holiday_date.startsWith('2026'))
+const year2027 = lithuania.rows.filter((row) => row.holiday_date.startsWith('2027'))
+assert.equal(year2026.length, 16)
+assert.equal(year2026.find((r) => r.code === 'easter-monday').holiday_date, '2026-04-06')
+assert.equal(year2027.find((r) => r.code === 'easter-monday').holiday_date, '2027-03-29')
+assert.equal(year2026.find((r) => r.code === 'mothers-day').holiday_date, '2026-05-03')
+assert.equal(year2026.find((r) => r.code === 'fathers-day').holiday_date, '2026-06-07')
+assert.equal(year2026.find((r) => r.code === 'all-souls').holiday_date, '2026-11-02')
+await assert.rejects(scalar('select count(*) from public.sq_lithuanian_days(0)'))
+const anniversary = await scalar(
+  "insert into public.sq_birthdays(crew_id,contact_name,birth_month,birth_day,remind_days,occasion_kind,occasion_year) values($1,'Wedding',7,7,7,'anniversary',2020) returning id",
+  [household],
+)
+const easter = await scalar(
+  "insert into public.sq_birthdays(crew_id,contact_name,birth_month,birth_day,remind_days,occasion_kind,holiday_code) values($1,'Easter',4,6,7,'holiday','easter-monday') returning id",
+  [household],
+)
+await assert.rejects(
+  scalar(
+    "insert into public.sq_birthdays(crew_id,contact_name,birth_month,birth_day,occasion_kind,holiday_code) values($1,'Duplicate',4,6,'holiday','easter-monday') returning id",
+    [household],
+  ),
+)
+await as(third)
+assert.equal(await scalar('select count(*) from public.sq_birthdays where id=$1', [anniversary]), 0)
+await assert.rejects(scalar('select count(*) from public.sq_claim_occasion_push()'))
+await p.exec('reset role')
+assert.deepEqual((await p.query(claimBirthday, ['2027-03-22T10:00Z'])).rows, [])
+await as(first)
+await p.query('update public.sq_push_devices set occasions=true where id=$1', [firstDevice])
+await p.exec('reset role')
+assert.deepEqual((await p.query(claimBirthday, ['2027-03-22T10:00Z'])).rows, [
+  { device_id: firstDevice, birthday_id: easter, occurrence: '2027-03-29' },
+])
+assert.deepEqual((await p.query(claimBirthday, ['2031-06-30T10:00Z'])).rows, [
+  { device_id: firstDevice, birthday_id: anniversary, occurrence: '2031-07-07' },
+])
+console.log(
+  'Lithuanian holidays and occasions verified: 16 statutory dates, moveable Easter, yearly anniversaries and separate notification opt-in.',
+)
 await p.close()

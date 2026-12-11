@@ -1,3 +1,4 @@
+import { vilniusCalendarDay, type LithuanianHoliday } from './lithuanianCalendar'
 import type { Birthday, BirthdayEdit } from './birthdays'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { MissionChanges } from './MissionEditor'
@@ -148,7 +149,7 @@ export async function saveHomeBase(client: SupabaseClient, crew: string, [lng, l
 }
 
 export async function loadLiveWorld(client: SupabaseClient, user: string, crew: string) {
-  const [roster, rows, xp, places, pref, pets, birthdays] = await Promise.all([
+  const [roster, rows, xp, places, pref, pets, birthdays, holidays] = await Promise.all([
     client
       .from('profiles')
       .select('id,nickname,display_name,avatar_path')
@@ -177,9 +178,12 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
       .returns<PetRow[]>(),
     client
       .from('sq_birthdays')
-      .select('id,member_id,contact_name,birth_month,birth_day,remind_days')
+      .select(
+        'id,member_id,contact_name,birth_month,birth_day,remind_days,occasion_kind,occasion_year,holiday_code',
+      )
       .eq('crew_id', crew)
       .returns<Birthday[]>(),
+    client.rpc('sq_lithuanian_days', { first_year: vilniusCalendarDay(new Date()).getUTCFullYear() }),
   ])
   const profiles = data(roster)
   const avatarPaths = profiles.flatMap((p) => (p.avatar_path ? [p.avatar_path] : []))
@@ -303,7 +307,14 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
     avatarPath: avatar_path,
     avatarUrl: portraitUrls.get(avatar_path) ?? undefined,
   }))
-  return { game, players, pets: contacts, homeBase, birthdays: data(birthdays) }
+  return {
+    game,
+    players,
+    pets: contacts,
+    homeBase,
+    birthdays: data(birthdays),
+    holidays: data(holidays) as LithuanianHoliday[],
+  }
 }
 
 export async function createLiveMission(

@@ -1,3 +1,4 @@
+import type { LithuanianHoliday } from './lithuanianCalendar'
 import type { Birthday, BirthdayEdit } from './birthdays'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowUpRight, House, KeyRound, LogOut } from 'lucide-react'
@@ -43,6 +44,7 @@ export type LiveAccess = {
   players: Player[]
   pets: Pet[]
   birthdays: Birthday[]
+  holidays: LithuanianHoliday[]
   saveBirthday: (edit: BirthdayEdit, id?: string) => Promise<void>
   removeBirthday: (id: string) => Promise<void>
   homeBase?: [number, number]

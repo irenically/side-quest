@@ -1919,3 +1919,24 @@ input[type='checkbox'] {
 .birthday-form {
   max-width: 560px;
 }
+
+.lithuanian-calendar {
+  border-top: 1px solid #49354e;
+  padding-top: 14px;
+}
+
+.lithuanian-calendar h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lithuanian-calendar ul {
+  padding-left: 0;
+}
+
+.lithuanian-calendar > a {
+  display: inline-block;
+  margin-top: 12px;
+  color: #f8afcb;
+}
