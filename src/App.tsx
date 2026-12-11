@@ -10,6 +10,8 @@ import {
   ChevronDown,
   ChevronRight,
   CircleCheck,
+  Cat,
+  PawPrint,
   Clock3,
   Crosshair,
   House,
@@ -51,6 +53,8 @@ import { localizeMission, useLocale } from './locale'
 import { useWorld } from './storage'
 import type { LiveAccess } from './LiveApp'
 import { Avatar } from './Avatar'
+import { CatEditor } from './CatEditor'
+import { invitationLink } from './invitations'
 import { ProfileEditor } from './ProfileEditor'
 import { MissionForm, type Draft } from './MissionForm'
 
@@ -229,7 +233,7 @@ export function App(
   const navigate = useNavigate()
   const url = useLocation()
   const [selected, setSelected] = useState<string>()
-  const [panel, setPanel] = useState<'settings' | 'home' | 'inbox' | 'contacts' | 'profile'>()
+  const [panel, setPanel] = useState<'settings' | 'home' | 'inbox' | 'contacts' | 'profile' | 'cat'>()
   const [contact, setContact] = useState('boss')
   const [feed, setFeed] = useState<'available' | 'upcoming'>('available')
   const [tab, setTab] = useState('Available')
@@ -254,9 +258,11 @@ export function App(
       url={live?.players.find((p) => p.id === id)?.avatarUrl}
     />
   )
+  const contactPet = live?.pets.find((pet) => pet.id === contact)
+  const petContact = contact === 'boss' || !!contactPet
   const other = players.find((p) => p.id !== game.player)
   const [busy, setBusy] = useState(false)
-  const [inviteCode, setInviteCode] = useState('')
+  const [inviteUrl, setInviteUrl] = useState('')
   const toggleObjective = async (mission: Mission, index: number, checked: boolean) => {
     if (busy) return
     if (live) {
@@ -438,6 +444,7 @@ export function App(
         .map((title) => ({ title, checked: false })),
       sequential: data.sequential,
       notify: data.notify || request,
+      petId: data.category === 'pet' ? data.petId || undefined : undefined,
       contact: !live && data.category === 'pet' ? 'boss' : request ? player.id : undefined,
       kind: request
         ? 'request'
@@ -754,6 +761,7 @@ export function App(
                 draft={draft}
                 partner={other ? displayName(other.name) : undefined}
                 crewMembers={live ? players.filter((p) => p.id !== player.id) : undefined}
+                pets={live?.pets}
                 live={!!live}
                 busy={busy}
                 favorites={game.favorites || []}
@@ -785,7 +793,7 @@ export function App(
                       onClick={async () => {
                         setBusy(true)
                         try {
-                          setInviteCode(await live.invite())
+                          setInviteUrl(invitationLink(await live.invite()))
                         } catch {
                           setToast(t('Could not generate an invitation.'))
                         } finally {
@@ -795,11 +803,30 @@ export function App(
                     >
                       {t('Generate invitation')}
                     </button>
-                    {inviteCode && (
-                      <label>
-                        {t('Invitation code')}
-                        <input readOnly value={inviteCode} onFocus={(e) => e.target.select()} />
-                      </label>
+                    <button type="button" className="button" onClick={() => setPanel('cat')}>
+                      <Cat size={18} /> {t('Add cat')}
+                    </button>
+                    {inviteUrl && (
+                      <div className="crew-invite">
+                        <label>
+                          {t('Invitation link')}
+                          <input readOnly value={inviteUrl} onFocus={(e) => e.target.select()} />
+                        </label>
+                        <button
+                          type="button"
+                          className="button"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(inviteUrl)
+                              setToast(t('Invitation link copied.'))
+                            } catch {
+                              setToast(t('Select the invitation link and copy it.'))
+                            }
+                          }}
+                        >
+                          {t('Copy link')}
+                        </button>
+                      </div>
                     )}
                   </div>
                 )}
@@ -823,6 +850,25 @@ export function App(
                     <span>
                       <strong>{displayName(p.name)}</strong>
                       <small>{t(p.title)}</small>
+                    </span>
+                    <ChevronRight size={18} />
+                  </button>
+                ))}
+                {live?.pets.map((pet) => (
+                  <button
+                    key={pet.id}
+                    className="contact-card"
+                    onClick={() => {
+                      setContact(pet.id)
+                      setPanel('contacts')
+                    }}
+                  >
+                    <span className="avatar pet-avatar">
+                      <PawPrint size={22} />
+                    </span>
+                    <span>
+                      <strong>{pet.name}</strong>
+                      <small>{pet.nickname || t(pet.species === 'cat' ? 'The Boss' : 'Pet')}</small>
                     </span>
                     <ChevronRight size={18} />
                   </button>
@@ -1113,7 +1159,7 @@ export function App(
                   ? t('Home Base')
                   : panel === 'contacts'
                     ? t('Contact')
-                    : t(panel === 'profile' ? 'My profile' : 'Settings')
+                    : t(panel === 'profile' ? 'My profile' : panel === 'cat' ? 'Add cat' : 'Settings')
             }
             onClose={() => setPanel(undefined)}
           >
@@ -1157,27 +1203,37 @@ export function App(
             )}
             {panel === 'contacts' && (
               <>
-                {avatarFor(contact)}
+                {contactPet ? (
+                  <span className="avatar pet-avatar">
+                    <PawPrint size={22} />
+                  </span>
+                ) : (
+                  avatarFor(contact)
+                )}
                 <div className="eyebrow">{t('CREW CONTACT')}</div>
                 <h2>
                   {contact === 'boss'
                     ? t('THE BOSS')
-                    : displayName(players.find((p) => p.id === contact)?.name || '')}
+                    : (contactPet?.name ?? displayName(players.find((p) => p.id === contact)?.name || ''))}
                 </h2>
                 <p>
                   {contact === 'boss'
                     ? t('Household crime syndicate leader. Conditionally satisfied.')
-                    : t(players.find((p) => p.id === contact)?.title || '')}
+                    : contactPet
+                      ? contactPet.nickname || t(contactPet.species === 'cat' ? 'The Boss' : 'Pet')
+                      : t(players.find((p) => p.id === contact)?.title || '')}
                 </p>
+                {contactPet?.description && <p>{contactPet.description}</p>}
                 <p>
                   {contactXP}
                   {' ' + t('contact XP')}
-                  {contact === 'boss' ? ' · ' + t(petTitle(contactXP)) : ''}
+                  {petContact ? ' · ' + t(petTitle(contactXP)) : ''}
                 </p>
                 <div className="dialog-list">
                   {missions
                     .filter(
                       (m) =>
+                        m.petId === contact ||
                         m.contact === contact ||
                         (m.assigned.includes(contact) && m.category === 'relationship'),
                     )
@@ -1190,10 +1246,11 @@ export function App(
                   onClick={() => {
                     setDraft({
                       ...emptyDraft,
-                      category: contact === 'boss' ? 'pet' : contact === player.id ? 'self' : 'relationship',
-                      assignee: contact !== player.id && contact !== 'boss' ? 'partner' : 'me',
+                      category: petContact ? 'pet' : contact === player.id ? 'self' : 'relationship',
+                      petId: contactPet?.id,
+                      assignee: contact !== player.id && !petContact ? 'partner' : 'me',
                       recipient: contact,
-                      place: contact === 'boss' ? 'home' : 'anywhere',
+                      place: petContact ? 'home' : 'anywhere',
                     })
                     setPanel(undefined)
                     navigate('/new')
@@ -1201,6 +1258,18 @@ export function App(
                 >
                   {t('New mission')}
                 </button>
+              </>
+            )}
+            {panel === 'cat' && live && (
+              <>
+                <h2>{t('Add cat')}</h2>
+                <CatEditor
+                  save={live.addCat}
+                  onSaved={() => {
+                    setPanel(undefined)
+                    setToast(t('Cat added to your crew.'))
+                  }}
+                />
               </>
             )}
             {panel === 'profile' && live && ownProfile && (

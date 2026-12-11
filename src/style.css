@@ -1747,3 +1747,29 @@ input[type='checkbox'] {
     top: 12px;
   }
 }
+
+.crew-invite {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.crew-invite label {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.crew-invite input {
+  width: 100%;
+}
+
+.pet-avatar {
+  display: inline-grid;
+  place-items: center;
+  background: #3b2930;
+  color: #ffbd72;
+}

@@ -169,4 +169,40 @@ assert.equal(await scalar('select count(*) from storage.objects where name=$1', 
 console.log(
   'Profile migration verified: display nickname is separate from login; avatars are only accessible within the crew and only owners can write.',
 )
+await p.exec('reset role')
+await p.exec(
+  readFileSync(
+    new URL('../supabase/migrations/20261211050351_crew_pet_contacts.sql', import.meta.url),
+    'utf8',
+  ),
+)
+await as(nova)
+const cat = await scalar(
+  "insert into public.pets(crew_id,name,species) values($1,'Miso','cat') returning id",
+  [crew],
+)
+await as(jax)
+assert.equal(await scalar('select name from public.pets where id=$1', [cat]), 'Miso')
+assert.ok(
+  await scalar("insert into public.pets(crew_id,name,species) values($1,'Nori','cat') returning id", [crew]),
+)
+const createPetMission = `select public.sq_create_mission(
+  $1,'Feed Miso','',$4::text,60,array[$2::uuid],'home',false,false,null,null,null,null,null,null,
+  array['Fill food bowl']::text[],false,false,false,$3)`
+const petMission = await scalar(createPetMission, [crew, jax, cat, 'pet'])
+assert.equal(await scalar('select pet_id from public.mission_instances where id=$1', [petMission]), cat)
+assert.equal(
+  await scalar('select title from public.mission_objectives where mission_id=$1', [petMission]),
+  'Fill food bowl',
+)
+await assert.rejects(scalar(createPetMission, [crew, jax, cat, 'self']))
+await as(third)
+assert.equal(await scalar('select count(*) from public.pets where id=$1', [cat]), 0)
+await assert.rejects(
+  scalar("insert into public.pets(crew_id,name,species) values($1,'Stray','cat') returning id", [crew]),
+)
+await assert.rejects(scalar(createPetMission, [crew, third, cat, 'pet']))
+const otherCrew = await scalar("select public.create_crew('Independent household')")
+await assert.rejects(scalar(createPetMission, [otherCrew, third, cat, 'pet']))
+console.log('Pet profiles and mission links verified for crew members and outsiders.')
 await p.close()

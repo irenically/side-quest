@@ -11,6 +11,14 @@ export interface Player {
   avatarUrl?: string
 }
 export type Crew = { id: string; name: string }
+export type Pet = {
+  id: string
+  name: string
+  species: string
+  nickname: string | null
+  description: string | null
+}
+export type NewPet = Pick<Pet, 'name' | 'nickname' | 'description'>
 
 export type ProfileEdit = { displayName: string | null; avatar?: File | null }
 const avatarBucket = 'side-quest-avatars'
@@ -29,6 +37,7 @@ type MissionRow = {
   latitude: number | null
   longitude: number | null
   location_id: string | null
+  pet_id: string | null
   state: Mission['state']
   release_at: string
   preferred_at: string | null
@@ -61,8 +70,12 @@ export async function inviteToCrew(client: SupabaseClient, crew: string) {
   return data(await client.rpc('make_invite', { crew })) as string
 }
 
+export async function addCat(client: SupabaseClient, crew: string, pet: NewPet) {
+  data(await client.from('pets').insert({ ...pet, crew_id: crew, species: 'cat' }))
+}
+
 export async function loadLiveWorld(client: SupabaseClient, user: string, crew: string) {
-  const [roster, rows, xp, places, pref] = await Promise.all([
+  const [roster, rows, xp, places, pref, pets] = await Promise.all([
     client
       .from('profiles')
       .select('id,nickname,display_name,avatar_path')
@@ -87,6 +100,12 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
       .eq('crew_id', crew)
       .eq('home_base', false),
     client.from('user_preferences').select('settings').eq('player_id', user).maybeSingle(),
+    client
+      .from('pets')
+      .select('id,name,species,nickname,description')
+      .eq('crew_id', crew)
+      .order('name')
+      .returns<Pet[]>(),
   ])
   const profiles = data(roster)
   const avatarPaths = profiles.flatMap((p) => (p.avatar_path ? [p.avatar_path] : []))
@@ -136,6 +155,7 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
       rule: m.completion_rule,
       sequential: m.sequential,
       notify: m.notify,
+      petId: m.pet_id ?? undefined,
       contact: sent ? (m.owner_id === user ? assigned[0] : m.owner_id) : undefined,
       kind: sent ? 'request' : assigned.length > 1 ? 'coop' : m.category === 'pet' ? 'pet' : 'personal',
       done: m.mission_completions.map((p) => p.player_id),
@@ -144,6 +164,7 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
         .map((objective) => ({ title: objective.title, checked: !!objective.completed_at })),
     }
   })
+  const missionContacts = new Map(missions.map((m) => [m.id, m.petId ?? m.contact]))
   const saved = data(pref)?.settings as Partial<Pick<Game, 'settings' | 'tracking' | 'dismissed'>> | undefined
   const game: Game = {
     player: user,
@@ -156,7 +177,7 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
       player: a.player_id,
       xp: a.amount,
       category: a.category,
-      contact: missions.find((m) => m.id === a.mission_id)?.contact,
+      contact: missionContacts.get(a.mission_id),
     })),
     tracking: saved?.tracking ?? {},
     dismissed: saved?.dismissed ?? {},
@@ -173,7 +194,7 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
     },
     favorites,
   }
-  return { game, players }
+  return { game, players, pets: data(pets) }
 }
 
 export async function createLiveMission(
@@ -203,6 +224,7 @@ export async function createLiveMission(
       sequential: m.sequential ?? false,
       notify: m.notify ?? false,
       save_location: saveLocation,
+      ...(m.petId ? { pet: m.petId } : {}),
     }),
   )
 }
@@ -218,10 +240,12 @@ export async function liveObjective(client: SupabaseClient, id: string, index: n
 
 export async function savePreferences(client: SupabaseClient, game: Game) {
   data(
-    await client.from('user_preferences').upsert({
-      player_id: game.player,
-      settings: { settings: game.settings, tracking: game.tracking, dismissed: game.dismissed },
-    }),
+    await client
+      .from('user_preferences')
+      .upsert({
+        player_id: game.player,
+        settings: { settings: game.settings, tracking: game.tracking, dismissed: game.dismissed },
+      }),
   )
 }
 
@@ -273,7 +297,11 @@ export async function saveLiveProfile(client: SupabaseClient, user: string, edit
     return
   }
   const previous = data<{ avatar_path: string | null }>(
-    await client.from('profiles').select('avatar_path').eq('id', user).single<{ avatar_path: string | null }>(),
+    await client
+      .from('profiles')
+      .select('avatar_path')
+      .eq('id', user)
+      .single<{ avatar_path: string | null }>(),
   ).avatar_path
   const bucket = client.storage.from(avatarBucket)
   if (edit.avatar) {

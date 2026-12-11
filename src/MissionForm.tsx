@@ -20,6 +20,7 @@ const schema = z
       .max(500, 'Choose a whole number from 1 to 500.'),
     assignee: z.enum(['me', 'partner', 'crew']),
     recipient: z.string().optional(),
+    petId: z.string().optional(),
     place: z.enum(['anywhere', 'home', 'map']),
     point: z.tuple([z.number(), z.number()]).optional(),
     location: z.string().trim().max(70, 'Location name must be 70 characters or fewer.').optional(),
@@ -61,6 +62,7 @@ export function MissionForm({
   partner,
   favorites,
   crewMembers,
+  pets,
   live = false,
   busy = false,
   onSubmit,
@@ -69,6 +71,7 @@ export function MissionForm({
   draft: Partial<Draft>
   partner?: string
   crewMembers?: { id: string; name: string }[]
+  pets?: { id: string; name: string }[]
   live?: boolean
   busy?: boolean
   favorites: Favorite[]
@@ -150,6 +153,19 @@ export function MissionForm({
           <small>{errors.xp?.message && t(errors.xp.message)}</small>
         </label>
       </div>
+      {values.category === 'pet' && !!pets?.length && (
+        <label>
+          {t('Pet')}
+          <select {...register('petId')}>
+            <option value="">{t('Any pet')}</option>
+            {pets.map((pet) => (
+              <option key={pet.id} value={pet.id}>
+                {pet.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <details open={draft.point ? true : undefined}>
         <summary>{t('Advanced settings')}</summary>
         <div className="advanced">

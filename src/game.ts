@@ -42,6 +42,7 @@ export interface Mission {
   after?: string
   notify?: boolean
   contact?: string
+  petId?: string
   kind?: 'daily' | 'request' | 'coop' | 'pet' | 'personal' | 'event' | 'weekly'
 }
 export interface Favorite {

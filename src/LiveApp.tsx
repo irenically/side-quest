@@ -4,8 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { App } from './App'
 import { useLocale } from './locale'
+import { clearInvitation, parseInvitation } from './invitations'
 import { authenticate, liveClient, type AuthCode } from './liveClient'
 import {
+  addCat,
   createCrew,
   createLiveMission,
   inviteToCrew,
@@ -17,6 +19,8 @@ import {
   savePreferences,
   saveLiveProfile,
   type Crew,
+  type NewPet,
+  type Pet,
   type Player,
   type ProfileEdit,
 } from './liveWorld'
@@ -25,6 +29,7 @@ import type { Action, Game, Mission } from './game'
 export type LiveAccess = {
   game: Game
   players: Player[]
+  pets: Pet[]
   crew: Crew
   update: (fn: (game: Game) => Game) => Game
   refresh: () => void
@@ -32,6 +37,7 @@ export type LiveAccess = {
   createMission: (mission: Mission, saveLocation: boolean) => Promise<void>
   objective: (id: string, index: number, checked: boolean) => Promise<void>
   invite: () => Promise<string>
+  addCat: (pet: NewPet) => Promise<void>
   saveProfile: (edit: ProfileEdit) => Promise<void>
   signOut: () => Promise<void>
 }
@@ -69,7 +75,7 @@ function AccountScreen({ children, wide = false }: { children: ReactNode; wide?:
   )
 }
 
-function Login({ demoLink }: { demoLink: string }) {
+function Login({ demoLink, invited }: { demoLink: string; invited: boolean }) {
   const { t } = useLocale()
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [busy, setBusy] = useState(false)
@@ -86,6 +92,7 @@ function Login({ demoLink }: { demoLink: string }) {
   return (
     <AccountScreen>
       <h2>{t(mode === 'login' ? 'Sign in' : 'Create account')}</h2>
+      {invited && <p>{t('Sign in or create an account to accept your crew invitation.')}</p>}
       <form className="mission-form" onSubmit={submit}>
         <label>
           {t('Nickname')}
@@ -136,18 +143,34 @@ function Login({ demoLink }: { demoLink: string }) {
 
 const crewDirections = [
   { id: 'create', title: 'Create crew', detail: 'Name your crew and invite your people.', icon: House },
-  { id: 'join', title: 'Join crew', detail: 'Use a code from someone already in the crew.', icon: KeyRound },
+  {
+    id: 'join',
+    title: 'Join crew',
+    detail: 'Open an invitation link from someone in the crew.',
+    icon: KeyRound,
+  },
 ] as const
 
-function CrewOnboarding({ client, refresh }: { client: SupabaseClient; refresh: () => void }) {
+function CrewOnboarding({
+  client,
+  refresh,
+  invitation,
+  dismissInvitation,
+}: {
+  client: SupabaseClient
+  refresh: () => void
+  invitation: string | null
+  dismissInvitation: () => void
+}) {
   const { t } = useLocale()
-  const [mode, setMode] = useState<'create' | 'join'>()
+  const [mode, setMode] = useState<'create' | 'join' | undefined>(invitation ? 'join' : undefined)
   const [drafts, setDrafts] = useState({ create: '', join: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const changeDirection = (next?: typeof mode) => {
     setError(false)
+    if (invitation) dismissInvitation()
     setMode(next)
   }
   useEffect(() => {
@@ -162,7 +185,15 @@ function CrewOnboarding({ client, refresh }: { client: SupabaseClient; refresh: 
     setError(false)
     try {
       if (mode === 'create') await createCrew(client, value)
-      else await joinCrew(client, value)
+      else {
+        const token = invitation ?? parseInvitation(value)
+        if (!token) {
+          setError(true)
+          return
+        }
+        await joinCrew(client, token)
+        if (invitation) dismissInvitation()
+      }
       refresh()
     } catch {
       setError(true)
@@ -182,25 +213,30 @@ function CrewOnboarding({ client, refresh }: { client: SupabaseClient; refresh: 
             {t(mode === 'create' ? 'Name your crew' : 'Enter your invitation')}
           </h2>
           <form className="mission-form crew-onboarding-form" onSubmit={submit}>
-            <label>
-              {t(mode === 'create' ? 'Crew name' : 'Invitation code')}
-              <input
-                key={mode}
-                name="crew"
-                required
-                value={drafts[mode]}
-                onChange={(event) => setDrafts({ ...drafts, [mode]: event.target.value })}
-                maxLength={mode === 'create' ? 80 : 36}
-                spellCheck={false}
-                autoCapitalize={mode === 'join' ? 'none' : undefined}
-                disabled={busy}
-              />
-            </label>
+            {invitation ? (
+              <p>{t('Confirm to join the crew that invited you.')}</p>
+            ) : (
+              <label>
+                {t(mode === 'create' ? 'Crew name' : 'Invitation link')}
+                <input
+                  key={mode}
+                  name="crew"
+                  required
+                  value={drafts[mode]}
+                  onChange={(event) => setDrafts({ ...drafts, [mode]: event.target.value })}
+                  maxLength={mode === 'create' ? 80 : 2048}
+                  type={mode === 'join' ? 'url' : 'text'}
+                  spellCheck={false}
+                  autoCapitalize={mode === 'join' ? 'none' : undefined}
+                  disabled={busy}
+                />
+              </label>
+            )}
             {error && (
               <p role="alert">
                 {t(
                   mode === 'join'
-                    ? 'The invitation code is invalid or expired.'
+                    ? 'This invitation link is invalid, expired, or already used.'
                     : 'Could not create the crew.',
                 )}
               </p>
@@ -284,6 +320,11 @@ function GameSession({ client, user, crew }: { client: SupabaseClient; user: str
         { event: '*', schema: 'public', table: 'crew_members', filter: 'crew_id=eq.' + crew.id },
         refresh,
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'pets', filter: 'crew_id=eq.' + crew.id },
+        refresh,
+      )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mission_objectives' }, refresh)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, refresh)
       .on(
@@ -333,6 +374,10 @@ function GameSession({ client, user, crew }: { client: SupabaseClient; user: str
       await reload()
     },
     invite: () => inviteToCrew(client, crew.id),
+    async addCat(pet) {
+      await addCat(client, crew.id, pet)
+      refresh()
+    },
     async saveProfile(edit) {
       await saveLiveProfile(client, user, edit)
       await reload()
@@ -354,7 +399,17 @@ function GameSession({ client, user, crew }: { client: SupabaseClient; user: str
   )
 }
 
-function SignedIn({ client, user }: { client: SupabaseClient; user: string }) {
+function SignedIn({
+  client,
+  user,
+  invitation,
+  dismissInvitation,
+}: {
+  client: SupabaseClient
+  user: string
+  invitation: string | null
+  dismissInvitation: () => void
+}) {
   const { t } = useLocale()
   const crew = useQuery({ queryKey: ['live-crew', user], queryFn: () => loadCrew(client) })
   if (crew.isPending || crew.isError)
@@ -368,16 +423,36 @@ function SignedIn({ client, user }: { client: SupabaseClient; user: string }) {
         )}
       </AccountScreen>
     )
+  if (crew.data && invitation)
+    return (
+      <AccountScreen>
+        <h2>{t('You already have a crew')}</h2>
+        <p>{t('Each player can belong to one crew.')}</p>
+        <button className="button primary" onClick={dismissInvitation}>
+          {t('Continue to your world')}
+        </button>
+      </AccountScreen>
+    )
   return crew.data ? (
     <GameSession client={client} user={user} crew={crew.data} />
   ) : (
-    <CrewOnboarding client={client} refresh={() => void crew.refetch()} />
+    <CrewOnboarding
+      client={client}
+      refresh={() => void crew.refetch()}
+      invitation={invitation}
+      dismissInvitation={dismissInvitation}
+    />
   )
 }
 
 export function LiveApp({ demoLink }: { demoLink: string }) {
   const { t } = useLocale()
   const [session, setSession] = useState<Session | null>()
+  const [invitation, setInvitation] = useState(() => parseInvitation(window.location.href))
+  const dismissInvitation = () => {
+    clearInvitation()
+    setInvitation(null)
+  }
   const cache = useQueryClient()
   useEffect(() => {
     if (!liveClient) return
@@ -395,8 +470,14 @@ export function LiveApp({ demoLink }: { demoLink: string }) {
       </AccountScreen>
     )
   return session ? (
-    <SignedIn key={session.user.id} client={liveClient} user={session.user.id} />
+    <SignedIn
+      key={session.user.id}
+      client={liveClient}
+      user={session.user.id}
+      invitation={invitation}
+      dismissInvitation={dismissInvitation}
+    />
   ) : (
-    <Login demoLink={demoLink} />
+    <Login demoLink={demoLink} invited={!!invitation} />
   )
 }
