@@ -38,7 +38,7 @@ import {
   materialize,
   nowFor,
   operate,
-  players,
+  players as demoPlayers,
   status,
   total,
   visible,
@@ -49,6 +49,7 @@ import {
 } from './game'
 import { localizeMission, useLocale } from './locale'
 import { useWorld } from './storage'
+import type { LiveAccess } from './LiveApp'
 import { MissionForm, type Draft } from './MissionForm'
 
 const stamp = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -97,10 +98,10 @@ function sound(success: boolean) {
     /* audio is optional */
   }
 }
-function Avatar({ id }: { id: string }) {
+function Avatar({ id, name }: { id: string; name?: string }) {
   return (
     <span className={'avatar avatar-' + id} aria-hidden="true">
-      {id === 'boss' ? '🐈‍⬛' : players.find((p) => p.id === id)?.initial}
+      {id === 'boss' ? '🐈‍⬛' : (demoPlayers.find((p) => p.id === id)?.initial ?? name?.[0]?.toUpperCase())}
     </span>
   )
 }
@@ -216,9 +217,18 @@ function Modal({
     </motion.div>
   )
 }
-export function App() {
+export function DemoApp() {
+  const demoWorld = useWorld()
+  return <App demoWorld={demoWorld} />
+}
+
+export function App(
+  access: { live: LiveAccess; demoWorld?: never } | { live?: never; demoWorld: ReturnType<typeof useWorld> },
+) {
+  const { live } = access
   const { locale, setLocale, t } = useLocale()
-  const { game, update, refresh } = useWorld()
+  const { game, update, refresh } = live ?? access.demoWorld!
+  const players = live?.players ?? demoPlayers
   const [tick, setTick] = useState(Date.now())
   const now = game.clock ? new Date(game.clock) : new Date(tick)
   const navigate = useNavigate()
@@ -240,7 +250,31 @@ export function App() {
   const [announcement, setAnnouncement] = useState<string>()
   const reduced = useReducedMotion()
   const player = players.find((p) => p.id === game.player)!
-  const other = players.find((p) => p.id !== game.player)!
+  const other = players.find((p) => p.id !== game.player)
+  const [busy, setBusy] = useState(false)
+  const [inviteCode, setInviteCode] = useState('')
+  const toggleObjective = async (mission: Mission, index: number, checked: boolean) => {
+    if (busy) return
+    if (live) {
+      setBusy(true)
+      try {
+        await live.objective(mission.id, index, checked)
+      } catch {
+        setToast(t('Could not update mission.'))
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+    update((g) => ({
+      ...g,
+      missions: g.missions.map((m) =>
+        m.id === mission.id
+          ? { ...m, objectives: m.objectives?.map((o, i) => (i === index ? { ...o, checked } : o)) }
+          : m,
+      ),
+    }))
+  }
   const contactXP = game.awards
     .filter((a) => a.player === player.id && a.contact === contact)
     .reduce((n, a) => n + a.xp, 0)
@@ -255,7 +289,7 @@ export function App() {
             (p) => p.id === m.after && p.done?.length && ['completed', 'archived'].includes(p.state),
           )),
     )
-    .map((m) => localizeMission(locale, m))
+    .map((m) => (live ? m : localizeMission(locale, m)))
   const stateOf = (m: Mission) => status(m, now)
   const canSeeFeed = (m: Mission) =>
     m.assigned.includes(player.id) && (!game.settings.paused || m.category === 'pet')
@@ -286,6 +320,7 @@ export function App() {
     }
   }, [refresh])
   useEffect(() => {
+    if (live) return
     const next = materialize(game, nowFor(game))
     if (next !== game) update((g) => materialize(g, nowFor(g)))
   })
@@ -316,8 +351,20 @@ export function App() {
     setPanel(undefined)
     setSelected(m.id)
   }
-  const action = (m: Mission, act: Action) => {
-    const updated = update((g) => operate(g, m.id, act))
+  const action = async (m: Mission, act: Action) => {
+    if (busy) return
+    let updated: Game
+    if (live && act !== 'track') {
+      setBusy(true)
+      try {
+        updated = await live.missionAction(m.id, act)
+      } catch {
+        setToast(t('Could not update mission.'))
+        return
+      } finally {
+        setBusy(false)
+      }
+    } else updated = update((g) => operate(g, m.id, act))
     const gained = total(updated) - xp
     if (act === 'complete' && gained > 0) {
       const unlock = achievements
@@ -352,8 +399,10 @@ export function App() {
       )
     }
   }
-  const create = (data: Draft) => {
-    const request = data.assignee === 'partner'
+  const create = async (data: Draft) => {
+    if (busy) return
+    const recipient = players.find((p) => p.id === data.recipient && p.id !== player.id) ?? other
+    const request = data.assignee === 'partner' && !!recipient
     const scheduled = (s?: string) => (s ? new Date(s).toISOString() : undefined)
     const id = crypto.randomUUID()
     const m: Mission = {
@@ -363,7 +412,7 @@ export function App() {
       category: data.category,
       xp: data.xp,
       owner: player.id,
-      assigned: request ? [other.id] : data.assignee === 'crew' ? [player.id, other.id] : [player.id],
+      assigned: request ? [recipient.id] : data.assignee === 'crew' ? players.map((p) => p.id) : [player.id],
       place: data.place,
       point: data.place === 'map' ? data.point : undefined,
       location: data.location || undefined,
@@ -385,7 +434,7 @@ export function App() {
         .map((title) => ({ title, checked: false })),
       sequential: data.sequential,
       notify: data.notify || request,
-      contact: data.category === 'pet' ? 'boss' : request ? player.id : undefined,
+      contact: !live && data.category === 'pet' ? 'boss' : request ? player.id : undefined,
       kind: request
         ? 'request'
         : data.assignee === 'crew'
@@ -396,13 +445,24 @@ export function App() {
               ? 'daily'
               : 'personal',
     }
-    update((g) => {
-      const favorite =
-        data.saveLocation && m.point && m.location
-          ? { id: crypto.randomUUID(), name: m.location, point: m.point }
-          : undefined
-      return addMission(favorite ? { ...g, favorites: [...(g.favorites || []), favorite] } : g, m, now)
-    })
+    if (live) {
+      setBusy(true)
+      try {
+        await live.createMission(m, !!data.saveLocation)
+      } catch {
+        setToast(t('Could not create the mission.'))
+        return
+      } finally {
+        setBusy(false)
+      }
+    } else
+      update((g) => {
+        const favorite =
+          data.saveLocation && m.point && m.location
+            ? { id: crypto.randomUUID(), name: m.location, point: m.point }
+            : undefined
+        return addMission(favorite ? { ...g, favorites: [...(g.favorites || []), favorite] } : g, m, now)
+      })
     setDraft(emptyDraft)
     navigate('/')
     setToast(request ? t('Side quest sent') : t('Mission added to the world'))
@@ -432,11 +492,12 @@ export function App() {
   const pref = <K extends keyof Game['settings']>(key: K, value: Game['settings'][K]) =>
     update((g) => ({ ...g, settings: { ...g.settings, [key]: value } }))
   const switchPlayer = () => {
+    if (!other) return
     setSelected(undefined)
     setAnnouncement(undefined)
     setPanel(undefined)
     update((g) => ({ ...g, player: other.id }))
-    setToast(t('Now playing as {name}', { name: t(other.name) }))
+    setToast(t('Now playing as {name}', { name: t(other?.name ?? '') }))
   }
   const daytime = now.getHours()
   return (
@@ -491,9 +552,9 @@ export function App() {
           <button
             className="profile"
             onClick={() => setPanel('settings')}
-            aria-label={t('Player settings and switch player')}
+            aria-label={t(live ? 'Settings' : 'Player settings and switch player')}
           >
-            <Avatar id={player.id} />
+            <Avatar id={player.id} name={player.name} />
             <span className="profile-name">
               <strong>{t(player.name)}</strong>
               <small>
@@ -512,6 +573,7 @@ export function App() {
         <main className="world">
           <div className="world-body">
             <WorldMap
+              demo={!live}
               missions={missions.filter(
                 (m) =>
                   (!game.settings.paused || m.category === 'pet') &&
@@ -597,7 +659,7 @@ export function App() {
                   </span>
                   <span>
                     <strong>{t('HOME BASE')}</strong>
-                    <small>{t('Your crew’s corner of the world')}</small>
+                    <small>{live?.crew.name || t('Your crew’s corner of the world')}</small>
                   </span>
                   <ChevronRight size={17} />
                 </button>
@@ -686,7 +748,10 @@ export function App() {
               <MissionForm
                 key={player.id}
                 draft={draft}
-                partner={t(other.name)}
+                partner={other ? t(other.name) : undefined}
+                crewMembers={live ? players.filter((p) => p.id !== player.id) : undefined}
+                live={!!live}
+                busy={busy}
                 favorites={game.favorites || []}
                 onSubmit={create}
                 onPick={(data) => {
@@ -707,12 +772,40 @@ export function App() {
                   {t('YOUR') + ' '}
                   <em>{t('CREW')}</em>
                 </h1>
-                <p>{t('Good company makes for a better adventure.')}</p>
+                <p>{live ? live.crew.name : t('Good company makes for a better adventure.')}</p>
+                {live && (
+                  <div className="account-links">
+                    <button
+                      className="button primary"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true)
+                        try {
+                          setInviteCode(await live.invite())
+                        } catch {
+                          setToast(t('Could not generate an invitation.'))
+                        } finally {
+                          setBusy(false)
+                        }
+                      }}
+                    >
+                      {t('Generate invitation')}
+                    </button>
+                    {inviteCode && (
+                      <label>
+                        {t('Invitation code')}
+                        <input readOnly value={inviteCode} onFocus={(e) => e.target.select()} />
+                      </label>
+                    )}
+                  </div>
+                )}
               </div>
               <div className="page-grid">
                 {[
                   ...players,
-                  { id: 'boss', name: 'The Boss', title: 'Household crime syndicate leader' },
+                  ...(!live
+                    ? [{ id: 'boss', name: 'The Boss', title: 'Household crime syndicate leader' }]
+                    : []),
                 ].map((p) => (
                   <button
                     key={p.id}
@@ -722,7 +815,7 @@ export function App() {
                       setPanel('contacts')
                     }}
                   >
-                    <Avatar id={p.id} />
+                    <Avatar id={p.id} name={p.name} />
                     <span>
                       <strong>{t(p.name)}</strong>
                       <small>{t(p.title)}</small>
@@ -747,7 +840,7 @@ export function App() {
                 <p>{t('A record of the good things you’ve done.')}</p>
               </div>
               <div className="rep-summary">
-                <Avatar id={player.id} />
+                <Avatar id={player.id} name={player.name} />
                 <div>
                   <strong>
                     {t(player.name)}
@@ -931,26 +1024,13 @@ export function App() {
                     type="checkbox"
                     checked={o.checked}
                     disabled={
+                      busy ||
                       !mission.assigned.includes(player.id) ||
                       !['available', 'active'].includes(stateOf(mission)) ||
                       !!mission.done?.includes(player.id) ||
                       !!(mission.sequential && mission.objectives?.slice(0, index).some((x) => !x.checked))
                     }
-                    onChange={() =>
-                      update((g) => ({
-                        ...g,
-                        missions: g.missions.map((m) =>
-                          m.id === mission.id
-                            ? {
-                                ...m,
-                                objectives: m.objectives?.map((x, i) =>
-                                  i === index ? { ...x, checked: !x.checked } : x,
-                                ),
-                              }
-                            : m,
-                        ),
-                      }))
-                    }
+                    onChange={() => void toggleObjective(mission, index, !o.checked)}
                   />
                   {o.title}
                 </label>
@@ -980,7 +1060,7 @@ export function App() {
                     <>
                       <button
                         className="button primary"
-                        disabled={mission.objectives?.some((o) => !o.checked)}
+                        disabled={busy || mission.objectives?.some((o) => !o.checked)}
                         onClick={() => action(mission, 'complete')}
                       >
                         <CircleCheck size={17} />
@@ -1040,7 +1120,13 @@ export function App() {
                   {' ' + t('SAFEHOUSE')}
                 </div>
                 <h2>{t('HOME BASE')}</h2>
-                <p>{t('A place to recharge, play and check in with The Boss.')}</p>
+                <p>
+                  {t(
+                    live
+                      ? 'Your household missions are here.'
+                      : 'A place to recharge, play and check in with The Boss.',
+                  )}
+                </p>
                 <div className="dialog-list">
                   {available
                     .filter((m) => m.place !== 'map')
@@ -1067,7 +1153,7 @@ export function App() {
             )}
             {panel === 'contacts' && (
               <>
-                <Avatar id={contact} />
+                <Avatar id={contact} name={players.find((p) => p.id === contact)?.name} />
                 <div className="eyebrow">{t('CREW CONTACT')}</div>
                 <h2>
                   {contact === 'boss' ? t('THE BOSS') : t(players.find((p) => p.id === contact)?.name || '')}
@@ -1099,7 +1185,8 @@ export function App() {
                     setDraft({
                       ...emptyDraft,
                       category: contact === 'boss' ? 'pet' : contact === player.id ? 'self' : 'relationship',
-                      assignee: contact === other.id ? 'partner' : 'me',
+                      assignee: contact !== player.id && contact !== 'boss' ? 'partner' : 'me',
+                      recipient: contact,
                       place: contact === 'boss' ? 'home' : 'anywhere',
                     })
                     setPanel(undefined)
@@ -1117,11 +1204,20 @@ export function App() {
                   {' ' + t('GAME OPTIONS')}
                 </div>
                 <h2>{t('SETTINGS')}</h2>
-                <button className="button" onClick={switchPlayer}>
-                  <ArrowDownUp size={16} />
-                  {' ' + t('Switch to') + ' '}
-                  {t(other.name)}
-                </button>
+                {live ? (
+                  <button
+                    className="button"
+                    onClick={() => void live.signOut().catch(() => setToast(t('Could not sign out.')))}
+                  >
+                    {t('Sign out')}
+                  </button>
+                ) : (
+                  <button className="button" onClick={switchPlayer}>
+                    <ArrowDownUp size={16} />
+                    {' ' + t('Switch to') + ' '}
+                    {t(other?.name ?? '')}
+                  </button>
+                )}
                 <div className="options">
                   <label>
                     {t('Language')}
@@ -1174,37 +1270,39 @@ export function App() {
                     />
                   </label>
                 </div>
-                <div className="demo-clock">
-                  <div className="eyebrow">
-                    <Clock3 size={13} />
-                    {' ' + t('DEMO CLOCK')}
+                {!live && (
+                  <div className="demo-clock">
+                    <div className="eyebrow">
+                      <Clock3 size={13} />
+                      {' ' + t('DEMO CLOCK')}
+                    </div>
+                    <input
+                      aria-label={t('Demo date and time')}
+                      type="datetime-local"
+                      value={new Date(+now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          const clock = new Date(e.target.value).toISOString()
+                          update((g) => materialize({ ...g, clock }, new Date(clock)))
+                        }
+                      }}
+                    />
+                    <div className="dialog-actions">
+                      <button className="button" onClick={() => clockShift(60)}>
+                        {t('+1 hour')}
+                      </button>
+                      <button className="button" onClick={() => clockShift(1440)}>
+                        {t('+1 day')}
+                      </button>
+                      <button className="button" onClick={() => clockShift(10080)}>
+                        {t('+1 week')}
+                      </button>
+                      <button className="button" onClick={() => update((g) => ({ ...g, clock: undefined }))}>
+                        {t('Live time')}
+                      </button>
+                    </div>
                   </div>
-                  <input
-                    aria-label={t('Demo date and time')}
-                    type="datetime-local"
-                    value={new Date(+now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        const clock = new Date(e.target.value).toISOString()
-                        update((g) => materialize({ ...g, clock }, new Date(clock)))
-                      }
-                    }}
-                  />
-                  <div className="dialog-actions">
-                    <button className="button" onClick={() => clockShift(60)}>
-                      {t('+1 hour')}
-                    </button>
-                    <button className="button" onClick={() => clockShift(1440)}>
-                      {t('+1 day')}
-                    </button>
-                    <button className="button" onClick={() => clockShift(10080)}>
-                      {t('+1 week')}
-                    </button>
-                    <button className="button" onClick={() => update((g) => ({ ...g, clock: undefined }))}>
-                      {t('Live time')}
-                    </button>
-                  </div>
-                </div>
+                )}
               </>
             )}
           </Modal>
@@ -1304,7 +1402,7 @@ export function App() {
                   transition={{ duration: reduced ? 0 : 1 }}
                 />
               </motion.span>
-              <p>{celebrate.m.category === 'pet' ? t('The Boss approves.') : celebrate.m.title}</p>
+              <p>{!live && celebrate.m.category === 'pet' ? t('The Boss approves.') : celebrate.m.title}</p>
               {celebrate.unlock.map((title) => (
                 <p key={title}>
                   <Trophy size={14} />

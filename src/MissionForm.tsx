@@ -19,6 +19,7 @@ const schema = z
       .min(1, 'Choose a whole number from 1 to 500.')
       .max(500, 'Choose a whole number from 1 to 500.'),
     assignee: z.enum(['me', 'partner', 'crew']),
+    recipient: z.string().optional(),
     place: z.enum(['anywhere', 'home', 'map']),
     point: z.tuple([z.number(), z.number()]).optional(),
     location: z.string().trim().max(70, 'Location name must be 70 characters or fewer.').optional(),
@@ -59,11 +60,17 @@ export function MissionForm({
   draft,
   partner,
   favorites,
+  crewMembers,
+  live = false,
+  busy = false,
   onSubmit,
   onPick,
 }: {
   draft: Partial<Draft>
-  partner: string
+  partner?: string
+  crewMembers?: { id: string; name: string }[]
+  live?: boolean
+  busy?: boolean
   favorites: Favorite[]
   onSubmit: (d: Draft) => void
   onPick: (d: Partial<Draft>) => void
@@ -107,10 +114,26 @@ export function MissionForm({
           {t('Assigned to')}
           <select {...register('assignee')}>
             <option value="me">{t('Me')}</option>
-            <option value="partner">{partner}</option>
-            <option value="crew">{t('Both players')}</option>
+            {partner && (
+              <option value="partner">
+                {live && (crewMembers?.length ?? 0) > 1 ? t('Another player') : partner}
+              </option>
+            )}
+            {partner && <option value="crew">{t(live ? 'Whole crew' : 'Both players')}</option>}
           </select>
         </label>
+        {values.assignee === 'partner' && crewMembers && crewMembers.length > 1 && (
+          <label>
+            {t('Player')}
+            <select {...register('recipient')}>
+              {crewMembers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           {t('Category')}
           <select {...register('category')}>
@@ -184,7 +207,7 @@ export function MissionForm({
                 {(errors.point?.message && t(errors.point.message)) ||
                   (values.point ? t('Location pinned') : '')}
               </small>
-              {!values.favoriteId && values.point && (
+              {!values.favoriteId && values.point && (!live || !values.private) && (
                 <label className="objective">
                   <input type="checkbox" {...register('saveLocation')} />
                   {' ' + t('Save as a favorite location')}
@@ -207,52 +230,56 @@ export function MissionForm({
               <small>{errors.deadline?.message && t(errors.deadline.message)}</small>
             </label>
           </div>
-          <label>
-            {t('Recurrence')}
-            <select {...register('recurrence')}>
-              <option value="">{t('One time')}</option>
-              <option value="daily">{t('Daily')}</option>
-              <option value="weekly">{t('Weekly')}</option>
-              <option value="custom">{t('Selected weekdays')}</option>
-            </select>
-          </label>
-          {values.recurrence && (
+          {!live && (
             <>
-              <div className="form-row">
-                <label>
-                  {t('Recurring release time')}
-                  <input type="time" {...register('reset')} />
-                </label>
-                <label>
-                  {t('Time window ends')}
-                  <input type="time" {...register('endTime')} />
-                </label>
-                <label>
-                  {t('Time zone')}
-                  <input {...register('timezone')} />
-                  <small>{errors.timezone?.message && t(errors.timezone.message)}</small>
-                </label>
-              </div>
-              {values.recurrence === 'custom' && (
-                <div className="weekdays">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => (
-                    <label key={t(d)}>
-                      <input
-                        type="checkbox"
-                        checked={values.weekdays?.includes(i + 1) || false}
-                        onChange={(e) => {
-                          const days = getValues('weekdays') || []
-                          setValue(
-                            'weekdays',
-                            e.target.checked ? [...days, i + 1] : days.filter((x) => x !== i + 1),
-                          )
-                        }}
-                      />
-                      {t(d)}
+              <label>
+                {t('Recurrence')}
+                <select {...register('recurrence')}>
+                  <option value="">{t('One time')}</option>
+                  <option value="daily">{t('Daily')}</option>
+                  <option value="weekly">{t('Weekly')}</option>
+                  <option value="custom">{t('Selected weekdays')}</option>
+                </select>
+              </label>
+              {values.recurrence && (
+                <>
+                  <div className="form-row">
+                    <label>
+                      {t('Recurring release time')}
+                      <input type="time" {...register('reset')} />
                     </label>
-                  ))}
-                  <small>{errors.weekdays?.message && t(errors.weekdays.message)}</small>
-                </div>
+                    <label>
+                      {t('Time window ends')}
+                      <input type="time" {...register('endTime')} />
+                    </label>
+                    <label>
+                      {t('Time zone')}
+                      <input {...register('timezone')} />
+                      <small>{errors.timezone?.message && t(errors.timezone.message)}</small>
+                    </label>
+                  </div>
+                  {values.recurrence === 'custom' && (
+                    <div className="weekdays">
+                      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => (
+                        <label key={t(d)}>
+                          <input
+                            type="checkbox"
+                            checked={values.weekdays?.includes(i + 1) || false}
+                            onChange={(e) => {
+                              const days = getValues('weekdays') || []
+                              setValue(
+                                'weekdays',
+                                e.target.checked ? [...days, i + 1] : days.filter((x) => x !== i + 1),
+                              )
+                            }}
+                          />
+                          {t(d)}
+                        </label>
+                      ))}
+                      <small>{errors.weekdays?.message && t(errors.weekdays.message)}</small>
+                    </div>
+                  )}
+                </>
               )}
             </>
           )}
@@ -298,7 +325,7 @@ export function MissionForm({
           </div>
         </div>
       </details>
-      <button type="submit" className="button primary">
+      <button type="submit" className="button primary" disabled={busy}>
         {values.assignee === 'partner' ? t('Send side quest') : t('Create mission')} <ArrowRight size={16} />
       </button>
     </form>

@@ -5,8 +5,9 @@ const p = new PGlite()
 await p.exec(`
 create role anon;
 create role authenticated;
+create role service_role;
 create schema auth;
-create table auth.users(id uuid primary key);
+create table auth.users(id uuid primary key, email text, raw_app_meta_data jsonb);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.subject',true),'')::uuid $$;
 grant usage on schema auth to authenticated;
 create publication supabase_realtime;
@@ -65,5 +66,52 @@ await as(third)
 assert.equal(await scalar('select count(*) from public.notifications'), 0)
 console.log(
   'Migration verified: crew isolation, private visibility, invite redemption, unauthorized write denial, scheduled notification deduplication, and idempotent co-op XP.',
+)
+await p.exec('reset role')
+await p.exec(
+  readFileSync(new URL('../supabase/migrations/20261211035324_live_world.sql', import.meta.url), 'utf8'),
+)
+await p.exec(readFileSync(new URL('../supabase/migrations/20261211040423_auth_metadata_provisioning.sql', import.meta.url), 'utf8'))
+const first = 'a0000000-0000-4000-8000-000000000011'
+const second = 'a0000000-0000-4000-8000-000000000012'
+await p.query("insert into auth.users values ($1,'fixture-one@sidequest.example',null),($2,'fixture-two@sidequest.example',$3)",
+  [first,second,{side_quest_nickname:'второй'}])
+await p.query('update auth.users set raw_app_meta_data=$2 where id=$1',[first,{side_quest_nickname:'первый'}])
+await p.query('update auth.users set raw_app_meta_data=$2 where id=$1',[first,{side_quest_nickname:'первый',provider:'email'}])
+await p.exec('set role service_role')
+assert.equal(await scalar('select public.sq_lookup_login($1)', ['первый']), 'fixture-one@sidequest.example')
+for (let i = 0; i < 8; i++) assert.equal(await scalar("select public.sq_allow_auth('fixture',true)"), true)
+assert.equal(await scalar("select public.sq_allow_auth('fixture',true)"), false)
+await as(first)
+await assert.rejects(scalar('select public.sq_lookup_login($1)', ['второй']))
+const household = await scalar("select public.create_crew('Fixture Family')")
+await assert.rejects(scalar("select public.create_crew('Second household')"))
+const invite = await scalar('select public.make_invite($1)', [household])
+await as(second)
+assert.equal(await scalar('select public.join_crew($1)', [invite]), household)
+await as(first)
+const objectiveMission = await scalar(
+  `select public.sq_create_mission($1,'Fixture quest','', 'crew',75,array[$2::uuid,$3::uuid],
+  'anywhere',false,true,null,null,null,null,null,null,array['First','Second'],true,false,false)`,
+  [household, first, second],
+)
+await assert.rejects(scalar("select public.mission_action($1,'complete')", [objectiveMission]))
+await assert.rejects(scalar('select public.sq_set_objective($1,2,true)', [objectiveMission]))
+await scalar('select public.sq_set_objective($1,1,true)', [objectiveMission])
+await as(third)
+await assert.rejects(scalar('select public.sq_set_objective($1,2,true)', [objectiveMission]))
+assert.equal(await scalar('select count(*) from public.mission_instances where id=$1', [objectiveMission]), 0)
+await as(second)
+await scalar('select public.sq_set_objective($1,2,true)', [objectiveMission])
+assert.equal(await scalar("select public.mission_action($1,'complete')", [objectiveMission]), 'active')
+await as(first)
+assert.equal(await scalar("select public.mission_action($1,'complete')", [objectiveMission]), 'completed')
+await scalar('select public.sq_archive($1)', [objectiveMission])
+assert.equal(
+  await scalar('select count(*) from public.xp_transactions where mission_id=$1', [objectiveMission]),
+  1,
+)
+console.log(
+  'Live migration verified: auth provisioning, login isolation, rate limiting, one household per account, and cross-player objectives and XP.',
 )
 await p.close()

@@ -34,6 +34,7 @@ export const CategoryIcon = ({ category, size = 18 }: { category: Category; size
   return <Icon size={size} />
 }
 interface Props {
+  demo?: boolean
   missions: Mission[]
   now: Date
   selected?: string
@@ -55,7 +56,17 @@ function preferredMap(): 'real' | 'demo' {
     return 'real'
   }
 }
-export function WorldMap({ missions, now, selected, camera, onSelect, onHome, picking, onPick }: Props) {
+export function WorldMap({
+  demo = true,
+  missions,
+  now,
+  selected,
+  camera,
+  onSelect,
+  onHome,
+  picking,
+  onPick,
+}: Props) {
   const { locale, t } = useLocale()
   const container = useRef<HTMLDivElement>(null)
   const holder = useRef<HTMLDivElement>(null)
@@ -270,8 +281,8 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
         s + ' ' + (m.deadline ? 'timed ' : '') + (selected === m.id ? 'selected' : ''),
       )
     }
-    add(home, t('Home Base'), '#ffbd72', <House size={17} />, onHome, 'home-pin')
-    if (!real) {
+    if (demo) add(home, t('Home Base'), '#ffbd72', <House size={17} />, onHome, 'home-pin')
+    if (!real && demo) {
       const p = document.createElement('span')
       p.className = 'player-dot'
       p.title = t('Demo player position')
@@ -283,7 +294,7 @@ export function WorldMap({ missions, now, selected, camera, onSelect, onHome, pi
         if (root) queueMicrotask(() => root.unmount())
       })
     }
-  }, [loaded, missions, now, selected, onSelect, onHome, picking, real, t])
+  }, [demo, loaded, missions, now, selected, onSelect, onHome, picking, real, t])
   useEffect(() => {
     const world = map.current
     if (!loaded || !real || !world || !position) return

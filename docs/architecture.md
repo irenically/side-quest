@@ -9,11 +9,15 @@ Browser storage is the local authority for the demo. TanStack Query exposes the 
 - Auth users own profiles. A many-to-many membership table supports independent crews with equal member capabilities. Invitations are single-use tokens redeemed in a transaction. Multiple pets and fixed places belong to a crew.
 - Templates and mission occurrences are separate. Participant, objective, completion, and XP tables use foreign keys and uniqueness constraints. Mission reward values are bounded. Private mission reads are restricted to the owner.
 - Database entry points are narrow authenticated RPCs. Privileged implementations live in a private schema with a fixed search path and explicit authorization checks. The completion RPC locks the occurrence row before checking state, applying contributions, and inserting rewards in one transaction.
-- Migration adds the mission, notification, and XP tables to the Realtime publication. A connected client still needs to subscribe and refresh its crew-scoped data.
+- Migration adds the mission, notification, and XP tables to the Realtime publication. The authenticated client subscribes to crew-scoped mission and roster changes and refetches if Realtime is unavailable.
 
-## Deferred integration
+## Authenticated world
 
-The playable deliverable is the local prototype. The migration provides the foundation for live crews. Its follow-on integration includes account onboarding and the authenticated repository, recurring occurrence generation via a durable scheduler, notification delivery and Web Push, and Supabase Realtime subscriptions. Production-only data paths should be validated against a full Supabase stack before connecting real accounts.
+The login screen uses the `side-quest-auth` Edge Function. It resolves a normalized nickname to a private internal identity and delegates password verification, hashing, and session issuance to Supabase Auth. No email address is collected on the Side Quest login screen. The auth user provisioning trigger only acts on Side Quest users and does not change other project settings. There is no email recovery for nickname-only accounts.
+
+After registration, the player creates or joins one household crew. The database enforces one membership per player and one-time invitations. Crew members have equal gameplay through the existing membership policies. Side Quest does not link its crew records to the existing shopping app’s household codes.
+
+The live adapter reads normalized database tables. Mission creation and changes run through RPCs, and the XP ledger is written transactionally by the database. Demo progress is local and separate. Live recurring missions, scheduled background announcements, and Web Push are deferred.
 
 The current demo offers Anywhere, Home Base, map pins and reusable saved locations. Attachments and memories, procedural random events, live routes and clustering, and configurable mission chains are future work. The default seeded mystery mission is optional and can be hidden in settings.
 

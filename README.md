@@ -25,21 +25,22 @@ VITE_GAME_MODE=demo npm run build
 npm run preview
 ```
 
-Production requires explicit demo opt-in. The build includes a manifest, original icons, standalone display, and an offline shell. Open the production preview online and let the map load before testing offline. Use the browser’s install action or Add to Home Screen. Vercel configuration supports client-side routes. No external deployment is configured.
+A production build without Supabase configuration requires explicit demo opt-in. The build includes a manifest, original icons, standalone display, and an offline shell. Open the production preview online and let the map load before testing offline. Use the browser’s install action or Add to Home Screen. Vercel configuration supports client-side routes. GitHub Pages serves the hosted build.
 
 ## Project structure
 
 | Path | Purpose |
 | --- | --- |
 | `src/game.ts` | Lifecycle, seeded world, releases, recurrence, XP, and achievements |
-| `src/storage.ts` | Local world adapter and TanStack Query cache |
+| `src/storage.ts`, `src/liveWorld.ts` | Separate local demo and authenticated database adapters |
+| `src/LiveApp.tsx`, `supabase/functions/side-quest-auth/` | Login gate, household onboarding, and nickname authentication |
 | `src/WorldMap.tsx`, `src/mapStyle.ts`, `src/realMapStyle.ts` | MapLibre viewport, fictional map geometry, mission markers |
 | `src/App.tsx`, `src/MissionForm.tsx` | HUD, journal, mission creation, crew, reputation, settings |
 | `public/` | Original portrait and icons, manifest, service worker |
 | `supabase/migrations/` | Relational schema, access policies, invitations, transactional completion |
 | `tests/`, `src/game.test.ts` | Playwright and Vitest scenarios |
 
-## Database foundation
+## Accounts and database
 
 Run `npm run test:db` for a credential-free check with embedded PostgreSQL. To exercise the migration against a full development stack, install the Supabase CLI and start Docker, then run these commands in this project.
 
@@ -47,9 +48,12 @@ Run `npm run test:db` for a credential-free check with embedded PostgreSQL. To e
 supabase init
 supabase start
 supabase migration up --local
+supabase functions serve side-quest-auth --no-verify-jwt
 ```
 
-Users need a profile before creating or joining a crew. The browser currently uses the demo adapter. The authenticated frontend, cross-device synchronization, and Web Push remain to be integrated. [Backend details](docs/architecture.md)
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from your Supabase project to use the authenticated frontend. A configured build opens at the login screen. **Try the demo** opens a separate local world at `?demo=1`.
+
+Register with a nickname and a password. Then create a household crew, or join with the code another member generates in **Crew**. Each member uses a separate account. The current live release persists one-time missions, objectives, saved locations, settings and XP, with basic timed release and deadlines. Recurring missions remain available in the demo. Nickname-only accounts do not have email password recovery. [Backend details](docs/architecture.md)
 
 ## Checks
 
@@ -70,4 +74,4 @@ Use `PLAYWRIGHT_CHROMIUM_EXECUTABLE` for an existing Chromium install. Set `SIDE
 
 ## GitHub Pages
 
-The Pages workflow builds the demo and publishes `dist/` on pushes to `main`. In a new repository, set **Settings → Pages → Source** to **GitHub Actions**. Builds under a repository path use hash routing so bookmarked screens reload on GitHub Pages. To build for a repository path locally, run `VITE_GAME_MODE=demo npm run build -- --base /side-quest/`.
+The Pages workflow uses the configured public Supabase URL and publishable key when available and publishes `dist/` on pushes to `main`. In a new repository, set **Settings → Pages → Source** to **GitHub Actions**. Builds under a repository path use hash routing so bookmarked screens reload on GitHub Pages. To build for a repository path locally, run `VITE_GAME_MODE=demo npm run build -- --base /side-quest/`.

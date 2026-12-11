@@ -59,6 +59,7 @@ export interface Award {
 }
 export interface Game {
   player: string
+  baseXP?: number
   missions: Mission[]
   templates: Mission[]
   awards: Award[]
@@ -370,7 +371,7 @@ export function operate(game: Game, id: string, action: Action, now = nowFor(gam
 }
 export const levelFor = (xp: number) => Math.floor(xp / 250) + 1
 export const total = (game: Game, player = game.player) =>
-  1120 + game.awards.filter((a) => a.player === player).reduce((s, a) => s + a.xp, 0)
+  (game.baseXP ?? 1120) + game.awards.filter((a) => a.player === player).reduce((s, a) => s + a.xp, 0)
 export const achievements = [
   { id: 'first', title: 'First Move', hint: 'Complete your first mission', goal: 1 },
   { id: 'arrival', title: 'District Arrival', hint: 'Enter Vice District', goal: 1, starter: true },

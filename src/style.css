@@ -1526,3 +1526,46 @@ input[type='checkbox'] {
   font-weight: 600;
   color: #e4cde1;
 }
+
+.account-screen {
+  min-height: 100svh;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at 50% 22%, #35213a, #111016 63%);
+}
+
+.account-card {
+  width: min(100%, 450px);
+  display: grid;
+  gap: 16px;
+  background: #1b1724;
+  border: 1px solid #44304d;
+  border-radius: 10px;
+  padding: clamp(20px, 5vw, 32px);
+}
+
+.account-card header,
+.account-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.account-card header {
+  justify-content: space-between;
+}
+
+.account-card h1,
+.account-card h2 {
+  font: 800 italic clamp(28px, 7vw, 43px)/1 var(--display);
+  text-transform: uppercase;
+}
+
+.account-card h1 span,
+.account-links a { color: var(--pink); }
+.account-card [role='alert'] { color: var(--pink); }
+.account-card form input { width: 100%; }
+.account-links { margin-top: 5px; }

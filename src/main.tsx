@@ -8,14 +8,21 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, HashRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LocalizationProvider, useLocale } from './locale'
-import { App } from './App'
+import { DemoApp } from './App'
+import { LiveApp } from './LiveApp'
+import { liveClient } from './liveClient'
 import './style.css'
 
 const base = import.meta.env.BASE_URL
 const Router = base === '/' ? BrowserRouter : HashRouter
 
+const explicitDemo = new URLSearchParams(window.location.search).get('demo') === '1'
 const demo =
-  import.meta.env.VITE_GAME_MODE === 'demo' || (import.meta.env.DEV && !import.meta.env.VITE_GAME_MODE)
+  explicitDemo ||
+  (!liveClient &&
+    (import.meta.env.VITE_GAME_MODE === 'demo' || (import.meta.env.DEV && !import.meta.env.VITE_GAME_MODE)))
+const cache = new QueryClient()
+
 function Setup() {
   const { t } = useLocale()
   return (
@@ -27,16 +34,14 @@ function Setup() {
 }
 createRoot(document.getElementById('root')!).render(
   <LocalizationProvider>
-    {demo ? (
-      <QueryClientProvider client={new QueryClient()}>
-        <Router>
-          <App />
-        </Router>
+    {demo || liveClient ? (
+      <QueryClientProvider client={cache}>
+        <Router>{demo ? <DemoApp /> : <LiveApp demoLink={base + '?demo=1'} />}</Router>
       </QueryClientProvider>
     ) : (
       <Setup />
     )}
   </LocalizationProvider>,
 )
-if (import.meta.env.PROD && demo && 'serviceWorker' in navigator)
+if (import.meta.env.PROD && (demo || liveClient) && 'serviceWorker' in navigator)
   void navigator.serviceWorker.register(base + 'sw.js', { updateViaCache: 'none' })
