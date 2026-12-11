@@ -102,6 +102,42 @@ export const russian: Readonly<Record<string, string>> = {
   'Open Side Quest in Chrome and tap the three-dot menu.': 'Открой Side Quest в Chrome и нажми на три точки.',
   'Tap Add to Home screen, then Install if shown. Confirm and open the new icon.':
     'Выбери «Добавить на главный экран», затем «Установить», если появится такая кнопка. Подтверди и открой новую иконку.',
+  'Manage account': 'Управление аккаунтом',
+  'Change password': 'Сменить пароль',
+  'Create recovery code': 'Создать код восстановления',
+  'Generate recovery code': 'Сгенерировать код восстановления',
+  'Recovery code': 'Код восстановления',
+  'Forgot password?': 'Забыли пароль?',
+  'Reset password': 'Сбросить пароль',
+  'Password reset. Sign in with your new password.': 'Пароль сброшен. Войди с новым паролем.',
+  'The nickname or recovery code is incorrect.': 'Неверный ник или код восстановления.',
+  'Save the new code privately. It works once and replaces the previous code.':
+    'Сохрани новый код в надёжном месте. Он одноразовый и заменяет предыдущий.',
+  'Save this one-time recovery code now.': 'Сохрани этот одноразовый код восстановления.',
+  'Delete account': 'Удалить аккаунт',
+  'Permanently delete account': 'Удалить аккаунт навсегда',
+  'Deleting your account is permanent. Your profile and personal progress will be removed. A crew with other members can keep playing.':
+    'Аккаунт, профиль и личный прогресс будут удалены навсегда. Если в группировке есть другие игроки, она продолжит существовать.',
+  'Current password': 'Текущий пароль',
+  'New password': 'Новый пароль',
+  'Confirm new password': 'Повтори новый пароль',
+  'Save new password': 'Сохранить новый пароль',
+  'The new passwords do not match.': 'Новые пароли не совпадают.',
+  'The current password is incorrect.': 'Текущий пароль неверен.',
+  'Could not update your account.': 'Не удалось обновить аккаунт.',
+  'Leave crew': 'Выйти из группировки',
+  'Leave this crew? If you are its last member, the crew and its world will be deleted.':
+    'Выйти из группировки? Если ты последний участник, группировка и её мир будут удалены.',
+  'Could not leave the crew.': 'Не удалось выйти из группировки.',
+  'Edit mission': 'Редактировать задание',
+  'Edit future repeats': 'Изменить будущие повторы',
+  'Changes apply to upcoming occurrences. Current and past progress is kept.':
+    'Изменения затронут будущие повторы. Текущее задание и прошлые результаты сохранятся.',
+  'Save mission changes': 'Сохранить изменения',
+  'Mission changes saved.': 'Изменения сохранены.',
+  'Could not save changes to the mission.': 'Не удалось сохранить изменения задания.',
+  'Enter a title and up to 20 objectives of 200 characters each.':
+    'Укажи название и не более 20 целей до 200 символов каждая.',
   'Push notifications': 'Пуш-уведомления',
   'Add Side Quest to your home screen and open it there to enable push notifications.':
     'Чтобы включить пуши, добавь Side Quest на экран «Домой» и открой его с новой иконки.',

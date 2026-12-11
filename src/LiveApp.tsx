@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { ArrowLeft, ArrowUpRight, House, KeyRound, LogOut } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import { AccountSettings } from './AccountSettings'
+import type { MissionChanges } from './MissionEditor'
 import { App } from './App'
 import { InstallGuide } from './PushSettings'
 import { disablePush } from './push'
 import { useLocale } from './locale'
 import { clearInvitation, parseInvitation } from './invitations'
-import { authenticate, liveClient, type AuthCode } from './liveClient'
+import { authenticate, liveClient, manageLiveAccount, type AuthCode } from './liveClient'
 import {
   savePet,
   deletePet,
@@ -15,6 +17,8 @@ import {
   createLiveMission,
   inviteToCrew,
   joinCrew,
+  leaveLiveCrew,
+  editLiveMission,
   liveMissionAction,
   liveObjective,
   stopLiveRepeat,
@@ -40,6 +44,8 @@ export type LiveAccess = {
   crew: Crew
   update: (fn: (game: Game) => Game) => Game
   refresh: () => void
+  leaveCrew: () => Promise<void>
+  editMission: (id: string, changes: MissionChanges, series: boolean) => Promise<string>
   stopRepeat: (series: string) => Promise<void>
   missionAction: (id: string, action: Action) => Promise<Game>
   createMission: (mission: Mission, saveLocation: boolean) => Promise<void>
@@ -86,21 +92,37 @@ function AccountScreen({ children, wide = false }: { children: ReactNode; wide?:
 
 function Login({ demoLink, invited }: { demoLink: string; invited: boolean }) {
   const { t } = useLocale()
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [mode, setMode] = useState<'login' | 'signup' | 'recover'>('login')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<AuthCode>()
+  const [recovered, setRecovered] = useState(false)
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (busy) return
     const fields = new FormData(event.currentTarget)
     setError(undefined)
     setBusy(true)
-    setError(await authenticate(mode, String(fields.get('nick')), String(fields.get('password'))))
+    if (mode === 'recover') {
+      const result = await manageLiveAccount('recover', {
+        nick: String(fields.get('nick')),
+        code: String(fields.get('code')),
+        newPassword: String(fields.get('password')),
+      })
+      setError(result.error)
+      if (!result.error) {
+        setMode('login')
+        setRecovered(true)
+      }
+    } else {
+      setRecovered(false)
+      setError(await authenticate(mode, String(fields.get('nick')), String(fields.get('password'))))
+    }
     setBusy(false)
   }
   return (
     <AccountScreen>
-      <h2>{t(mode === 'login' ? 'Sign in' : 'Create account')}</h2>
+      <h2>{t(mode === 'recover' ? 'Reset password' : mode === 'login' ? 'Sign in' : 'Create account')}</h2>
+      {recovered && <p role="status">{t('Password reset. Sign in with your new password.')}</p>}
       {invited && <p>{t('Sign in or create an account to accept your crew invitation.')}</p>}
       <form className="mission-form" onSubmit={submit}>
         <label>
@@ -115,21 +137,50 @@ function Login({ demoLink, invited }: { demoLink: string; invited: boolean }) {
             maxLength={24}
           />
         </label>
+        {mode === 'recover' && (
+          <label>
+            {t('Recovery code')}
+            <input
+              name="code"
+              required
+              minLength={64}
+              maxLength={64}
+              spellCheck={false}
+              autoCapitalize="none"
+            />
+          </label>
+        )}
         <label>
-          {t('Password')}
+          {t(mode === 'recover' ? 'New password' : 'Password')}
           <input
             key={mode}
             name="password"
             type="password"
-            autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             required
             minLength={8}
             maxLength={72}
           />
         </label>
-        {error && <p role="alert">{t(authErrors[error])}</p>}
+        {error && (
+          <p role="alert">
+            {t(
+              mode === 'recover' && error === 'credentials'
+                ? 'The nickname or recovery code is incorrect.'
+                : authErrors[error],
+            )}
+          </p>
+        )}
         <button className="button primary" disabled={busy}>
-          {t(busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account')}
+          {t(
+            busy
+              ? 'Please wait…'
+              : mode === 'recover'
+                ? 'Reset password'
+                : mode === 'login'
+                  ? 'Sign in'
+                  : 'Create account',
+          )}
         </button>
       </form>
       <div className="account-links">
@@ -144,6 +195,19 @@ function Login({ demoLink, invited }: { demoLink: string; invited: boolean }) {
         >
           {t(mode === 'login' ? 'Create account' : 'Back to sign in')}
         </button>
+        {mode === 'login' && (
+          <button
+            className="button"
+            type="button"
+            onClick={() => {
+              setMode('recover')
+              setError(undefined)
+              setRecovered(false)
+            }}
+          >
+            {t('Forgot password?')}
+          </button>
+        )}
         <a href={demoLink}>{t('Try the demo')}</a>
       </div>
       <InstallGuide />
@@ -286,6 +350,11 @@ function CrewOnboarding({
           </div>
         </>
       )}
+      <AccountSettings
+        onSignOut={async () => {
+          await client.auth.signOut({ scope: 'local' })
+        }}
+      />
       <button
         className="crew-back crew-signout"
         type="button"
@@ -298,7 +367,17 @@ function CrewOnboarding({
   )
 }
 
-function GameSession({ client, user, crew }: { client: SupabaseClient; user: string; crew: Crew }) {
+function GameSession({
+  client,
+  user,
+  crew,
+  onLeave,
+}: {
+  client: SupabaseClient
+  user: string
+  crew: Crew
+  onLeave: () => void
+}) {
   const { t } = useLocale()
   const cache = useQueryClient()
   const key = ['live-world', user, crew.id]
@@ -380,6 +459,15 @@ function GameSession({ client, user, crew }: { client: SupabaseClient; user: str
         .then(() => savePreferences(client, game))
         .catch(() => setPreferenceError(true))
       return game
+    },
+    async leaveCrew() {
+      await leaveLiveCrew(client)
+      onLeave()
+    },
+    async editMission(id, changes, series) {
+      const updatedId = await editLiveMission(client, id, changes, series)
+      await reload()
+      return updatedId
     },
     async stopRepeat(series) {
       await stopLiveRepeat(client, series)
@@ -480,7 +568,13 @@ function SignedIn({
       </AccountScreen>
     )
   return crew.data ? (
-    <GameSession client={client} user={user} crew={crew.data} />
+    <GameSession
+      key={crew.data.id}
+      client={client}
+      user={user}
+      crew={crew.data}
+      onLeave={() => void crew.refetch()}
+    />
   ) : (
     <CrewOnboarding
       client={client}

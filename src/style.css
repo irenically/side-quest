@@ -1842,3 +1842,28 @@ input[type='checkbox'] {
 .install-guide ol {
   padding-inline-start: 24px;
 }
+
+.account-management {
+  border-top: 1px solid #42334b;
+  margin-block: 10px;
+  padding-top: 12px;
+}
+
+.account-management summary {
+  cursor: pointer;
+  color: #f8afcb;
+  margin-bottom: 10px;
+}
+
+.recovery-code,
+.mission-edit-fields {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mission-edit-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

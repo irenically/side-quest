@@ -13,7 +13,7 @@ grant usage on schema auth to authenticated;
 create publication supabase_realtime;
 create schema storage;
 create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
-create table storage.objects(bucket_id text,name text,primary key(bucket_id,name));
+create table storage.objects(bucket_id text,name text,owner uuid,owner_id text,primary key(bucket_id,name));
 alter table storage.objects enable row level security;
 create function storage.foldername(path text) returns text[] language sql immutable as $$ select string_to_array(path,'/') $$;
 grant usage on schema storage to authenticated;
@@ -140,7 +140,7 @@ await p.exec(
 )
 const avatarPath = first + '/a0000000-0000-4000-8000-000000000099.jpg'
 await as(first)
-await p.query("insert into storage.objects values('side-quest-avatars',$1)", [avatarPath])
+await p.query("insert into storage.objects(bucket_id,name) values('side-quest-avatars',$1)", [avatarPath])
 await p.query("update public.profiles set display_name='Штурман',avatar_path=$2 where id=$1", [
   first,
   avatarPath,
@@ -154,7 +154,7 @@ await p.query("update public.profiles set display_name='Hacked' where id=$1", [f
 assert.equal(await scalar('select display_name from public.profiles where id=$1', [first]), 'Штурман')
 await assert.rejects(p.query('update public.profiles set avatar_path=$2 where id=$1', [second, avatarPath]))
 await assert.rejects(
-  p.query("insert into storage.objects values('side-quest-avatars',$1)", [
+  p.query("insert into storage.objects(bucket_id,name) values('side-quest-avatars',$1)", [
     first + '/a0000000-0000-4000-8000-000000000098.jpg',
   ]),
 )
@@ -224,7 +224,7 @@ assert.equal(
   1,
 )
 const portrait = crew + '/' + cat + '/a0000000-0000-4000-8000-000000000012.jpg'
-const addPortrait = "insert into storage.objects values('side-quest-pet-portraits',$1)"
+const addPortrait = "insert into storage.objects(bucket_id,name) values('side-quest-pet-portraits',$1)"
 await p.query(addPortrait, [portrait])
 await p.query("update public.pets set npc_role='The Inspector',avatar_path=$2 where id=$1", [cat, portrait])
 await scalar('select public.sq_set_objective($1,1,true)', [petMission])
@@ -393,5 +393,125 @@ await scalar("select private.sq_finish_push($1,$2,1,'sent')", [device, requestPu
 assert.equal(await scalar("select count(*) from private.sq_claim_push('2030-01-02T07:03Z')"), 0)
 console.log(
   'Web Push verified: owner-only subscriptions, provider restrictions, quiet hours, completed mission suppression and idempotent delivery claims.',
+)
+
+await p.exec('reset role')
+await p.exec(
+  readFileSync(
+    new URL('../supabase/migrations/20261211143445_account_and_mission_edit.sql', import.meta.url),
+    'utf8',
+  ),
+)
+await scalar('select public.sq_store_recovery($1,$2)', [first, 'a'.repeat(64)])
+assert.equal(
+  await scalar(
+    'select public.sq_use_recovery((select nickname from private.sq_accounts where user_id=$1),$2)',
+    [first, 'b'.repeat(64)],
+  ),
+  null,
+)
+assert.equal(
+  await scalar(
+    'select public.sq_use_recovery((select nickname from private.sq_accounts where user_id=$1),$2)',
+    [first, 'a'.repeat(64)],
+  ),
+  first,
+)
+assert.equal(
+  await scalar(
+    'select public.sq_use_recovery((select nickname from private.sq_accounts where user_id=$1),$2)',
+    [first, 'a'.repeat(64)],
+  ),
+  null,
+)
+await as(nova)
+await assert.rejects(scalar('select public.sq_store_recovery($1,$2)', [first, 'a'.repeat(64)]))
+const edit = 'select public.sq_edit_mission($1,$2::jsonb,$3)'
+const changed = {
+  title: 'Refill the bowl',
+  description: 'Use fresh water',
+  xp: 70,
+  objectives: ['Wash the bowl'],
+}
+const editable = await scalar(
+  "select public.create_mission($1,'Fresh','', 'pet',5,array[$2::uuid,$3::uuid])",
+  [crew, nova, jax],
+)
+assert.equal(await scalar(edit, [editable, JSON.stringify(changed), false]), editable)
+assert.equal(await scalar('select xp from public.mission_instances where id=$1', [editable]), 70)
+assert.equal(
+  await scalar('select title from public.mission_objectives where mission_id=$1', [editable]),
+  'Wash the bowl',
+)
+await as(jax)
+await assert.rejects(scalar(edit, [editable, JSON.stringify(changed), false]))
+await scalar('select public.sq_set_objective($1,1,true)', [editable])
+await as(nova)
+await assert.rejects(scalar(edit, [editable, JSON.stringify(changed), false]))
+const revision = {
+  ...changed,
+  cadence: 'weekly',
+  startDay: '2030-01-04',
+  clock: '17:00',
+  close: null,
+  weekdays: [],
+  timezone: 'UTC',
+}
+const seededRepeat = await scalar(repeat, [crew, [nova, jax], false])
+const editedSeries = await scalar('select template_id from public.mission_instances where id=$1', [
+  seededRepeat,
+])
+await as(third)
+await assert.rejects(scalar(edit, [editedSeries, JSON.stringify(revision), true]))
+await as(nova)
+const replacement = await scalar(edit, [editedSeries, JSON.stringify(revision), true])
+assert.notEqual(replacement, seededRepeat)
+assert.equal(
+  await scalar('select template_id from public.mission_instances where id=$1', [replacement]),
+  editedSeries,
+)
+assert.equal(
+  await scalar('select release_at::text from public.mission_instances where id=$1', [replacement]),
+  '2030-01-04 17:00:00+00',
+)
+const historic = await scalar(repeat, [crew, [nova, jax], false])
+const historicSeries = await scalar('select template_id from public.mission_instances where id=$1', [
+  historic,
+])
+await p.exec('reset role')
+await p.query("update public.mission_instances set release_at=now()-interval '1 minute' where id=$1", [
+  historic,
+])
+await as(jax)
+await scalar('select public.sq_set_objective($1,1,true)', [historic])
+assert.equal(await scalar("select public.mission_action($1,'complete')", [historic]), 'completed')
+await as(nova)
+await scalar(edit, [historicSeries, JSON.stringify(revision), true])
+assert.equal(await scalar('select state from public.mission_instances where id=$1', [historic]), 'completed')
+assert.equal(
+  await scalar('select title from public.mission_instances where id=$1', [historic]),
+  'Shared daily',
+)
+await as(jax)
+assert.equal(await scalar('select amount from public.xp_transactions where mission_id=$1', [historic]), 50)
+await as(jax)
+await assert.rejects(scalar('select public.sq_prepare_account_deletion($1)', [nova]))
+await as(nova)
+await scalar('select public.sq_leave_crew()')
+assert.equal(await scalar('select count(*) from public.crews where id=$1', [crew]), 0)
+await as(jax)
+assert.equal(await scalar('select count(*) from public.crews where id=$1', [crew]), 1)
+assert.equal(await scalar('select owner_id from public.mission_instances where id=$1', [editable]), jax)
+assert.equal(
+  await scalar('select next_release from public.mission_templates where id=$1', [editedSeries]),
+  null,
+)
+await p.exec('reset role')
+await p.query("insert into private.sq_accounts(nickname,user_id) values('fixture_jax',$1)", [jax])
+await scalar('select public.sq_prepare_account_deletion($1)', [jax])
+await p.query('delete from auth.users where id=$1', [jax])
+assert.equal(await scalar('select count(*) from public.crews where id=$1', [crew]), 0)
+console.log(
+  'Account and mission changes verified: one-time recovery, owner-only edits, frozen progress and equal crew exit.',
 )
 await p.close()

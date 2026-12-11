@@ -56,6 +56,8 @@ import { PetEditor, PetPortrait, petSpeciesLabel } from './PetEditor'
 import { invitationLink } from './invitations'
 import { PushSettings } from './PushSettings'
 import { ProfileEditor } from './ProfileEditor'
+import { AccountSettings } from './AccountSettings'
+import { MissionEditor } from './MissionEditor'
 import { MissionForm, type Draft } from './MissionForm'
 
 const stamp = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -232,6 +234,7 @@ export function App(
   const now = nowFor(game)
   const navigate = useNavigate()
   const url = useLocation()
+  const [editing, setEditing] = useState(false)
   const [selected, setSelected] = useState(() => {
     const id = new URLSearchParams(window.location.search).get('mission')
     return live && game.missions.some((m) => m.id === id && visible(m, game.player))
@@ -362,6 +365,18 @@ export function App(
   const incoming = available.filter((m) => stateOf(m) === 'incoming')
   const tracked = available.find((m) => m.id === game.tracking[player.id])
   const mission = missions.find((m) => m.id === selected)
+  const editSeed = mission?.repeatSeed
+    ? (missions.find((m) => m.id === mission.repeatSeed) ?? mission)
+    : mission
+  const canEdit =
+    !!live &&
+    !!mission &&
+    mission.owner === player.id &&
+    (mission.template
+      ? !mission.repeatStopped
+      : !mission.done?.length &&
+        !mission.objectives?.some((step) => step.checked) &&
+        ['available', 'incoming', 'upcoming'].includes(status(mission, now)))
   const missionPet = live?.pets.find((pet) => pet.id === mission?.petId)
   const waiting = missions.find((m) => m.id === announcement)
   const world = url.pathname === '/' || picking
@@ -408,6 +423,7 @@ export function App(
     }))
   }
   const open = (m: Mission) => {
+    setEditing(false)
     setPanel(undefined)
     setSelected(m.id)
   }
@@ -877,6 +893,7 @@ export function App(
                       disabled={busy}
                       onClick={async () => {
                         setBusy(true)
+                        setInviteUrl('')
                         try {
                           setInviteUrl(invitationLink(await live.invite()))
                         } catch {
@@ -1106,165 +1123,194 @@ export function App(
       </nav>
       <AnimatePresence>
         {mission && (
-          <Modal key="mission" title={mission.title} onClose={() => setSelected(undefined)}>
-            <div className="mission-detail" style={tint(mission.category)}>
-              <span className="mission-icon">
-                <CategoryIcon category={mission.category} size={23} />
-              </span>
-              <div className="eyebrow">
-                {stateOf(mission) === 'incoming'
-                  ? t('INCOMING TRANSMISSION')
-                  : t(categories[mission.category].label)}{' '}
-                / {t(stateOf(mission))}
-              </div>
-              <h2>{mission.title}</h2>
-              <p>{mission.description}</p>
-              {missionPet && (
-                <div className="detail-contact">
-                  <PetPortrait url={missionPet.avatarUrl} />
-                  <span>{missionPet.nickname || missionPet.name}</span>
-                </div>
-              )}
-              {mission.contact && (
-                <div className="detail-contact">
-                  {avatarFor(mission.contact)}
-                  <span>
-                    {mission.contact === 'boss'
-                      ? t('The Boss · Fictional transmission')
-                      : displayName(players.find((p) => p.id === mission.contact)?.name || '')}
-                  </span>
-                </div>
-              )}
-              <div className="mission-meta">
-                <span>
-                  <MapPin size={14} /> {loc(mission, t)}
+          <Modal
+            key="mission"
+            title={mission.title}
+            onClose={() => {
+              setEditing(false)
+              setSelected(undefined)
+            }}
+          >
+            {editing && live && editSeed ? (
+              <MissionEditor
+                mission={editSeed}
+                save={async (changes) => {
+                  const id = await live.editMission(
+                    mission.template ?? mission.id,
+                    changes,
+                    !!mission.template,
+                  )
+                  setSelected(id)
+                  setEditing(false)
+                  setToast(t('Mission changes saved.'))
+                }}
+                cancel={() => setEditing(false)}
+              />
+            ) : (
+              <div className="mission-detail" style={tint(mission.category)}>
+                <span className="mission-icon">
+                  <CategoryIcon category={mission.category} size={23} />
                 </span>
-                <strong>
-                  +{mission.xp}
-                  {' ' + t('XP')}
-                </strong>
-              </div>
-              {live && mission.recurrence && (
-                <p className="date">
-                  {t(
-                    mission.recurrence === 'daily'
-                      ? 'Daily'
-                      : mission.recurrence === 'weekly'
-                        ? 'Weekly'
-                        : 'Selected weekdays',
-                  )}
-                  {mission.timezone && ' · ' + mission.timezone}
-                </p>
-              )}
-              {mission.release && stateOf(mission) === 'upcoming' && (
-                <p className="date">
-                  <Clock3 size={14} />
-                  {' ' + t('Releases') + ' '}
-                  {dateLabel(mission.release, locale)}
-                </p>
-              )}
-              {mission.preferred && (
-                <p className="date">
-                  <Clock3 size={14} />
-                  {' ' + t('Suggested') + ' '}
-                  {dateLabel(mission.preferred, locale)}
-                </p>
-              )}
-              {mission.deadline && (
-                <p className="date">
-                  <Clock3 size={14} />
-                  {' ' + t('Closes') + ' '}
-                  {dateLabel(mission.deadline, locale)}
-                </p>
-              )}
-              {mission.objectives?.map((o, index) => (
-                <label className="objective" key={index}>
-                  <input
-                    type="checkbox"
-                    checked={o.checked}
-                    disabled={
-                      busy ||
-                      !mission.assigned.includes(player.id) ||
-                      !['available', 'active'].includes(stateOf(mission)) ||
-                      !!mission.done?.includes(player.id) ||
-                      !!(mission.sequential && mission.objectives?.slice(0, index).some((x) => !x.checked))
-                    }
-                    onChange={() => void toggleObjective(mission, index, !o.checked)}
-                  />
-                  {o.title}
-                </label>
-              ))}
-              {mission.rule === 'all' && (
-                <p className="date">
-                  <Users size={15} /> {mission.done?.length || 0}
-                  {' ' + t('of') + ' '}
-                  {mission.assigned.length}
-                  {' ' + t('crew contributions')}
-                </p>
-              )}
-              <div className="dialog-actions">
-                {mission.assigned.includes(player.id) && stateOf(mission) === 'incoming' && (
-                  <>
-                    <button className="button primary" onClick={() => action(mission, 'accept')}>
-                      {t('Accept mission')}
-                    </button>
-                    <button className="button" onClick={() => action(mission, 'decline')}>
-                      {t('Decline')}
-                    </button>
-                  </>
+                <div className="eyebrow">
+                  {stateOf(mission) === 'incoming'
+                    ? t('INCOMING TRANSMISSION')
+                    : t(categories[mission.category].label)}{' '}
+                  / {t(stateOf(mission))}
+                </div>
+                <h2>{mission.title}</h2>
+                <p>{mission.description}</p>
+                {missionPet && (
+                  <div className="detail-contact">
+                    <PetPortrait url={missionPet.avatarUrl} />
+                    <span>{missionPet.nickname || missionPet.name}</span>
+                  </div>
                 )}
-                {mission.assigned.includes(player.id) &&
-                  ['available', 'active'].includes(stateOf(mission)) &&
-                  !mission.done?.includes(player.id) && (
+                {mission.contact && (
+                  <div className="detail-contact">
+                    {avatarFor(mission.contact)}
+                    <span>
+                      {mission.contact === 'boss'
+                        ? t('The Boss · Fictional transmission')
+                        : displayName(players.find((p) => p.id === mission.contact)?.name || '')}
+                    </span>
+                  </div>
+                )}
+                <div className="mission-meta">
+                  <span>
+                    <MapPin size={14} /> {loc(mission, t)}
+                  </span>
+                  <strong>
+                    +{mission.xp}
+                    {' ' + t('XP')}
+                  </strong>
+                </div>
+                {live && mission.recurrence && (
+                  <p className="date">
+                    {t(
+                      mission.recurrence === 'daily'
+                        ? 'Daily'
+                        : mission.recurrence === 'weekly'
+                          ? 'Weekly'
+                          : 'Selected weekdays',
+                    )}
+                    {mission.timezone && ' · ' + mission.timezone}
+                  </p>
+                )}
+                {mission.release && stateOf(mission) === 'upcoming' && (
+                  <p className="date">
+                    <Clock3 size={14} />
+                    {' ' + t('Releases') + ' '}
+                    {dateLabel(mission.release, locale)}
+                  </p>
+                )}
+                {mission.preferred && (
+                  <p className="date">
+                    <Clock3 size={14} />
+                    {' ' + t('Suggested') + ' '}
+                    {dateLabel(mission.preferred, locale)}
+                  </p>
+                )}
+                {mission.deadline && (
+                  <p className="date">
+                    <Clock3 size={14} />
+                    {' ' + t('Closes') + ' '}
+                    {dateLabel(mission.deadline, locale)}
+                  </p>
+                )}
+                {mission.objectives?.map((o, index) => (
+                  <label className="objective" key={index}>
+                    <input
+                      type="checkbox"
+                      checked={o.checked}
+                      disabled={
+                        busy ||
+                        !mission.assigned.includes(player.id) ||
+                        !['available', 'active'].includes(stateOf(mission)) ||
+                        !!mission.done?.includes(player.id) ||
+                        !!(mission.sequential && mission.objectives?.slice(0, index).some((x) => !x.checked))
+                      }
+                      onChange={() => void toggleObjective(mission, index, !o.checked)}
+                    />
+                    {o.title}
+                  </label>
+                ))}
+                {mission.rule === 'all' && (
+                  <p className="date">
+                    <Users size={15} /> {mission.done?.length || 0}
+                    {' ' + t('of') + ' '}
+                    {mission.assigned.length}
+                    {' ' + t('crew contributions')}
+                  </p>
+                )}
+                <div className="dialog-actions">
+                  {mission.assigned.includes(player.id) && stateOf(mission) === 'incoming' && (
                     <>
-                      <button
-                        className="button primary"
-                        disabled={busy || mission.objectives?.some((o) => !o.checked)}
-                        onClick={() => action(mission, 'complete')}
-                      >
-                        <CircleCheck size={17} />
-                        {' ' + t('Complete mission')}
+                      <button className="button primary" onClick={() => action(mission, 'accept')}>
+                        {t('Accept mission')}
                       </button>
-                      <button className="button" onClick={() => action(mission, 'track')}>
-                        <Crosshair size={16} />
-                        {' ' + t('Track')}
+                      <button className="button" onClick={() => action(mission, 'decline')}>
+                        {t('Decline')}
                       </button>
                     </>
                   )}
-                {mission.point && (
-                  <button
-                    className="button"
-                    onClick={() => {
-                      setCamera([...(mission.point as [number, number])])
-                      setSelected(undefined)
-                      navigate('/')
-                    }}
-                  >
-                    <MapPin size={15} />
-                    {' ' + t('Locate')}
-                  </button>
-                )}
-                {mission.owner === player.id && !terminal.includes(stateOf(mission)) && (
-                  <button className="button" onClick={() => action(mission, 'cancel')}>
-                    {t('Cancel mission')}
-                  </button>
-                )}
-                {live && mission.template && mission.owner === player.id && !mission.repeatStopped && (
-                  <button
-                    className="button"
-                    disabled={busy}
-                    onClick={() => void stopRepeat(mission.template!)}
-                  >
-                    {t('Stop repeats')}
-                  </button>
-                )}
-                {terminal.includes(stateOf(mission)) && stateOf(mission) !== 'archived' && (
-                  <button className="button" onClick={() => action(mission, 'archive')}>
-                    {t('Archive')}
-                  </button>
-                )}
+                  {mission.assigned.includes(player.id) &&
+                    ['available', 'active'].includes(stateOf(mission)) &&
+                    !mission.done?.includes(player.id) && (
+                      <>
+                        <button
+                          className="button primary"
+                          disabled={busy || mission.objectives?.some((o) => !o.checked)}
+                          onClick={() => action(mission, 'complete')}
+                        >
+                          <CircleCheck size={17} />
+                          {' ' + t('Complete mission')}
+                        </button>
+                        <button className="button" onClick={() => action(mission, 'track')}>
+                          <Crosshair size={16} />
+                          {' ' + t('Track')}
+                        </button>
+                      </>
+                    )}
+                  {mission.point && (
+                    <button
+                      className="button"
+                      onClick={() => {
+                        setCamera([...(mission.point as [number, number])])
+                        setSelected(undefined)
+                        navigate('/')
+                      }}
+                    >
+                      <MapPin size={15} />
+                      {' ' + t('Locate')}
+                    </button>
+                  )}
+                  {mission.owner === player.id && !terminal.includes(stateOf(mission)) && (
+                    <button className="button" onClick={() => action(mission, 'cancel')}>
+                      {t('Cancel mission')}
+                    </button>
+                  )}
+                  {canEdit && (
+                    <button className="button" type="button" onClick={() => setEditing(true)}>
+                      {t(mission.template ? 'Edit future repeats' : 'Edit mission')}
+                    </button>
+                  )}
+                  {live && mission.template && mission.owner === player.id && !mission.repeatStopped && (
+                    <button
+                      className="button"
+                      disabled={busy}
+                      onClick={() => void stopRepeat(mission.template!)}
+                    >
+                      {t('Stop repeats')}
+                    </button>
+                  )}
+                  {terminal.includes(stateOf(mission)) && stateOf(mission) !== 'archived' && (
+                    <button className="button" onClick={() => action(mission, 'archive')}>
+                      {t('Archive')}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </Modal>
         )}
         {panel && (
@@ -1509,6 +1555,7 @@ export function App(
                     />
                   </label>
                 </div>
+                {live && <AccountSettings onSignOut={live.signOut} onLeave={live.leaveCrew} />}
                 {live && <PushSettings />}
                 {!live && (
                   <div className="demo-clock">

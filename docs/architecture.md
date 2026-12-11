@@ -13,7 +13,7 @@ Browser storage is the local authority for the demo. TanStack Query exposes the 
 
 ## Authenticated world
 
-The login screen uses the `side-quest-auth` Edge Function. It resolves a normalized nickname to a private internal identity and delegates password verification, hashing, and session issuance to Supabase Auth. No email address is collected on the Side Quest login screen. The auth user provisioning trigger only acts on Side Quest users and does not change other project settings. There is no email recovery for nickname-only accounts.
+The login screen uses the `side-quest-auth` Edge Function. It resolves a normalized nickname to a private internal identity and delegates password verification, hashing, and session issuance to Supabase Auth. No email address is collected on the Side Quest login screen. The auth user provisioning trigger only acts on Side Quest users and does not change other project settings. Nickname-only accounts can opt into a one-time recovery code. The Edge Function verifies the current password when issuing a code, changing the password, or requesting deletion. The database stores only the recovery digest and consumes it atomically. On crew exit, shared mission ownership can pass to remaining members. Account deletion applies this same rule in the Auth deletion transaction.
 
 After registration, the player creates or joins one household crew. The database enforces one membership per player and one-time invitations. Crew members have equal gameplay through the existing membership policies. Side Quest does not link its crew records to the existing shopping app’s household codes.
 

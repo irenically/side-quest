@@ -35,6 +35,7 @@ export interface Mission {
   occurrence?: string
   template?: string
   repeatStopped?: boolean
+  repeatSeed?: string
   repeatStart?: string
   private?: boolean
   rule?: 'all' | 'shared'

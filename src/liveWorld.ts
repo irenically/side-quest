@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { MissionChanges } from './MissionEditor'
 import type { Action, Award, Favorite, Game, Mission } from './game'
 
 export interface Player {
@@ -41,7 +42,14 @@ type MissionRow = {
   template_id: string | null
   occurrence_key: string | null
   mission_templates: {
-    definition: { cadence?: Mission['recurrence'] }
+    definition: {
+      cadence?: Mission['recurrence']
+      weekdays?: number[]
+      clock?: string
+      close?: string
+      anchor?: string
+      seed?: string
+    }
     next_release: string | null
     timezone: string
   } | null
@@ -195,7 +203,8 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
     const favorite = favorites.find((p) => p.id === m.location_id)
     const assigned = m.mission_participants.map((p) => p.player_id)
     const sent = !assigned.includes(m.owner_id)
-    const recurrence = m.mission_templates?.definition.cadence
+    const plan = m.mission_templates?.definition
+    const recurrence = plan?.cadence
     return {
       id: m.id,
       owner: m.owner_id,
@@ -214,6 +223,11 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
       deadline: m.deadline_at ?? undefined,
       preferred: m.preferred_at ?? undefined,
       recurrence,
+      reset: plan?.clock,
+      endTime: plan?.close,
+      repeatStart: plan?.anchor,
+      repeatSeed: plan?.seed,
+      weekdays: plan?.weekdays,
       template: m.template_id ?? undefined,
       occurrence: m.occurrence_key ?? undefined,
       timezone: m.mission_templates?.timezone,
@@ -427,4 +441,17 @@ export async function saveLiveProfile(client: SupabaseClient, user: string, edit
     throw result.error
   }
   if (previous) await bucket.remove([previous])
+}
+
+export async function leaveLiveCrew(client: SupabaseClient) {
+  data(await client.rpc('sq_leave_crew'))
+}
+
+export async function editLiveMission(
+  client: SupabaseClient,
+  id: string,
+  changes: MissionChanges,
+  series: boolean,
+) {
+  return data(await client.rpc('sq_edit_mission', { mid: id, changes, scope_series: series })) as string
 }
