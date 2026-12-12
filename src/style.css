@@ -1309,14 +1309,24 @@ input[type='checkbox'] {
     inset: 62px 0 60px;
   }
   .feed {
-    overflow: visible;
+    flex: none;
+    gap: 8px;
+    padding: 12px;
   }
   .feed-header h2 {
     font-size: 33px;
   }
+  .feed-header p,
+  .feed > .quick-invites {
+    margin-bottom: 0;
+  }
   .feed-list {
     overflow: visible;
     flex: none;
+    padding: 0;
+  }
+  .feed-bottom {
+    padding-top: 0;
   }
   .nav {
     height: calc(58px + env(safe-area-inset-bottom));

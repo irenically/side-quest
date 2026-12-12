@@ -264,3 +264,20 @@ test('opens the setup guide and platform installation steps from mobile settings
   await expect(iPhoneSteps.locator('.guide-step-visual > span')).toHaveText(['1', '2', '3'])
   await expect(iPhoneSteps.locator('.guide-step-visual svg')).toHaveCount(3)
 })
+
+test('keeps the mobile mission feed and its controls inside one panel', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 660 })
+  const feed = page.locator('.feed')
+  const layout = await feed.evaluate((panel) => {
+    const subtitle = panel.querySelector('.feed-header p')!.getBoundingClientRect()
+    const tabs = panel.querySelector('.feed-tabs')!.getBoundingClientRect()
+    const footer = panel.querySelector('.feed-bottom')!.getBoundingClientRect()
+    return {
+      headerGap: tabs.top - subtitle.bottom,
+      footerPadding: panel.getBoundingClientRect().bottom - footer.bottom,
+    }
+  })
+  expect(layout.headerGap).toBeGreaterThanOrEqual(6)
+  expect(layout.headerGap).toBeLessThanOrEqual(16)
+  expect(layout.footerPadding).toBeGreaterThanOrEqual(9)
+})
