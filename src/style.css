@@ -691,45 +691,6 @@ button:disabled {
   flex: none;
   padding-top: 10px;
 }
-.home-link {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  gap: 9px;
-  text-align: left;
-  background: #241d2a;
-  border: 1px solid #473743;
-  padding: 8px;
-  border-radius: 5px;
-}
-.home-link > span:first-child {
-  display: grid;
-  place-items: center;
-  width: 31px;
-  height: 31px;
-  background: #3c2b34;
-  color: var(--peach);
-  border-radius: 4px;
-}
-.home-link > span:nth-child(2) {
-  flex: 1;
-}
-.home-link strong,
-.home-link small {
-  display: block;
-}
-.home-link strong {
-  font: 700 18px/0.9 var(--display);
-  letter-spacing: 0.04em;
-}
-.home-link small {
-  color: #b9a8c2;
-  font-size: 11px;
-  margin-top: 3px;
-}
-.home-link > svg {
-  color: #a694ad;
-}
 .journal-link {
   display: flex;
   align-items: center;

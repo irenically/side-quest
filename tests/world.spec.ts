@@ -280,4 +280,7 @@ test('keeps the mobile mission feed and its controls inside one panel', async ({
   expect(layout.headerGap).toBeGreaterThanOrEqual(6)
   expect(layout.headerGap).toBeLessThanOrEqual(16)
   expect(layout.footerPadding).toBeGreaterThanOrEqual(9)
+  await expect(feed.locator('.feed-bottom').getByRole('button', { name: /Home Base/i })).toHaveCount(0)
+  await page.locator('.map-tools').getByRole('button', { name: 'Home Base', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'HOME BASE', exact: true })).toBeVisible()
 })

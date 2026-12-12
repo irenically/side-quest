@@ -226,11 +226,9 @@ export function WorldMap({
     interacted.current = true
     cancelLocate()
     const point = demo ? center : homeBase
-    if (!point) {
-      onHome()
-      return
-    }
-    map.current?.flyTo({ center: point, zoom: demo ? defaultZoom() : 15, duration: reduce ? 0 : 500 })
+    if (point)
+      map.current?.flyTo({ center: point, zoom: demo ? defaultZoom() : 15, duration: reduce ? 0 : 500 })
+    if (!demo && !picking) onHome()
   }
   useEffect(() => {
     const sync = () => {
@@ -616,12 +614,17 @@ export function WorldMap({
         </button>
         <button
           type="button"
-          aria-label={t(demo ? 'Center on Miami' : homeBase ? 'Center on Home Base' : 'Set Home Base')}
-          title={t(demo ? 'Center on Miami' : homeBase ? 'Center on Home Base' : 'Set Home Base')}
+          aria-label={t(demo ? 'Center on Miami' : 'Home Base')}
+          title={t(demo ? 'Center on Miami' : 'Home Base')}
           onClick={centerOnBase}
         >
           {demo ? <MapPin size={18} /> : <House size={18} />}
         </button>
+        {demo && !picking && (
+          <button type="button" aria-label={t('Home Base')} title={t('Home Base')} onClick={onHome}>
+            <House size={18} />
+          </button>
+        )}
         <button
           aria-label={t(expanded ? 'Exit expanded map' : 'Expand map')}
           onClick={() => setExpanded(!expanded)}

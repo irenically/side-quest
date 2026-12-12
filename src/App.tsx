@@ -897,16 +897,6 @@ export function App(
                 )}
               </div>
               <div className="feed-bottom">
-                <button className="home-link" onClick={() => setPanel('home')}>
-                  <span>
-                    <House size={17} />
-                  </span>
-                  <span>
-                    <strong>{t('HOME BASE')}</strong>
-                    <small>{live?.crew.name || t('Your crew’s corner of the world')}</small>
-                  </span>
-                  <ChevronRight size={17} />
-                </button>
                 <NavLink to="/missions" className="journal-link">
                   {t('OPEN MISSION JOURNAL') + ' '}
                   <ArrowRight size={15} />
