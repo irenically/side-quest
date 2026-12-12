@@ -2136,3 +2136,33 @@ input[type='checkbox'] {
   border-radius: 6px;
   object-fit: contain;
 }
+
+.crew-location-share {
+  pointer-events: auto;
+  display: inline-block;
+}
+.crew-location-share summary {
+  cursor: pointer;
+}
+.crew-location-content {
+  display: grid;
+  gap: 6px;
+  max-width: min(250px, 58vw);
+  max-height: 36vh;
+  overflow: auto;
+  background: #1a1724;
+  border: 1px solid #584264;
+  border-radius: 5px;
+  padding: 8px;
+}
+.crew-location-content p {
+  margin: 0;
+}
+.crew-location-marker {
+  background: #251b38;
+  border: 1px solid #c4a0ff;
+  color: #fff4ff;
+  border-radius: 12px;
+  padding: 3px 9px;
+  font: 600 12px var(--display), sans-serif;
+}

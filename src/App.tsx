@@ -771,6 +771,12 @@ export function App(
               now={now}
               camera={camera}
               homeBase={live?.homeBase}
+              sharedLocations={live?.sharedLocations.map((row) => ({
+                ...row,
+                name: players.find((contact) => contact.id === row.player_id)?.name ?? t('Crew member'),
+              }))}
+              locationOwner={player.id}
+              shareLocation={live?.shareLocation}
               basePicking={basePicking}
               baseDraft={basePicking ? baseDraft : undefined}
               selected={selected}

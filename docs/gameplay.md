@@ -54,3 +54,16 @@ separate. Skipping or ignoring an offer has no XP or affinity cost. These quests
 use the in-app transmission queue and respect quiet hours. They never send push
 notifications. Supabase materializes live offers once per minute, including
 when the app is closed.
+
+## Last shared locations
+
+The live map centers on your current location if browser permission is already
+granted. Otherwise it starts at Home Base when configured. Use **My location**
+to opt in at the browser prompt. Centering alone never sends your point to the
+crew.
+
+Open **Crew locations** and choose **Share my current location** to share one
+snapshot with current crew members. A new snapshot replaces your previous one.
+Crew members can see the latest shared point and its timestamp, even if it is
+off-screen. A snapshot disappears after 24 hours and can be removed immediately
+by its owner. There is no location history or background polling of the device.

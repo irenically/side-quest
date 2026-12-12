@@ -33,6 +33,9 @@ import {
   savePreferences,
   saveRapportConsent,
   saveHomeBase,
+  loadSharedLocations,
+  saveSharedLocation,
+  type SharedLocation,
   saveLiveProfile,
   type Crew,
   type PetEdit,
@@ -45,6 +48,8 @@ import type { Action, Game, Mission, OrganizerAction } from './game'
 
 export type LiveAccess = MemoryAccess & {
   game: Game
+  sharedLocations: SharedLocation[]
+  shareLocation: (point: [number, number] | null) => Promise<void>
   setRapportConsent: (partner: string, enabled: boolean) => Promise<void>
   players: Player[]
   pets: Pet[]
@@ -400,6 +405,12 @@ function GameSession({
     queryFn: () => loadLiveWorld(client, user, crew.id),
     refetchInterval: 20000,
   })
+  const locationKey = ['shared-locations', user, crew.id]
+  const locations = useQuery({
+    queryKey: locationKey,
+    queryFn: () => loadSharedLocations(client, crew.id),
+    refetchInterval: 20000,
+  })
   const reload = useCallback(async () => {
     const next = await loadLiveWorld(client, user, crew.id)
     cache.setQueryData(['live-world', user, crew.id], next)
@@ -473,6 +484,15 @@ function GameSession({
     )
   const world: LiveAccess = {
     ...query.data,
+    sharedLocations: locations.data ?? [],
+    async shareLocation(point) {
+      await saveSharedLocation(client, crew.id, point)
+      if (!point)
+        cache.setQueryData<SharedLocation[]>(locationKey, (rows) =>
+          rows?.filter((row) => row.player_id !== user),
+        )
+      await cache.invalidateQueries({ queryKey: locationKey })
+    },
     ...liveMemoryAccess(client, user),
     crew,
     refresh,

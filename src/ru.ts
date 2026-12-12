@@ -1,4 +1,14 @@
 export const russian: Readonly<Record<string, string>> = {
+  'Crew locations': 'Где свои',
+  'Sharing sends one point to your crew. It disappears after 24 hours.':
+    'Точка будет видна группировке в течение 24 часов.',
+  'Share my current location': 'Поделиться моей точкой',
+  'Remove my shared location': 'Убрать мою точку',
+  'Location shared': 'Точка отправлена',
+  'Shared location removed': 'Точка удалена',
+  'Could not update shared location.': 'Не удалось обновить точку.',
+  'Last location shared by {name}': 'Последняя точка от {name}',
+
   'SURPRISE QUEST': 'ВНЕЗАПНЫЙ КВЕСТ',
   'Surprise quest': 'Внезапный квест',
   'Skip surprise quest': 'Пропустить квест',

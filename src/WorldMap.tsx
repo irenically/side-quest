@@ -24,6 +24,7 @@ import { categories, home, status, type Category, type Mission } from './game'
 import { labels, mapStyle } from './mapStyle'
 import { realMapStyle } from './realMapStyle'
 import { mapTileSourceId, nearbyPlace, readOverviewPlaces } from './mapPlace'
+import type { SharedLocation } from './liveWorld'
 import type { Feature } from 'geojson'
 
 maplibre.setWorkerUrl(workerUrl)
@@ -40,6 +41,9 @@ interface Props {
   selected?: string
   camera?: [number, number]
   homeBase?: [number, number]
+  sharedLocations?: (SharedLocation & { name: string })[]
+  locationOwner?: string
+  shareLocation?: (point: [number, number] | null) => Promise<void>
   basePicking?: boolean
   baseDraft?: [number, number]
   onSelect: (m: Mission) => void
@@ -66,6 +70,9 @@ export function WorldMap({
   selected,
   camera,
   homeBase,
+  sharedLocations,
+  locationOwner,
+  shareLocation,
   basePicking,
   baseDraft,
   onSelect,
@@ -98,6 +105,48 @@ export function WorldMap({
   const placeSubtitle = nearby && place.locality ? place.district : undefined
   const [locating, setLocating] = useState(false)
   const [locationError, setLocationError] = useState('')
+
+  const [sharing, setSharing] = useState(false)
+  const [shareMessage, setShareMessage] = useState('')
+  const visibleLocations = sharedLocations?.filter((row) => Date.parse(row.shared_at) > +now - 86400000)
+  const ownLocation = visibleLocations?.find((row) => row.player_id === locationOwner)
+  const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' })
+
+  async function shareCurrentLocation(remove = false) {
+    if (!shareLocation || sharing) return
+    setSharing(true)
+    setShareMessage('')
+    try {
+      let point: [number, number] | null = null
+      if (!remove) {
+        if (!navigator.geolocation) throw new Error('Location is unavailable in this browser.')
+        point = await new Promise<[number, number]>((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(
+            ({ coords }) => resolve([coords.longitude, coords.latitude]),
+            (error) =>
+              reject(
+                new Error(
+                  error.code === 1
+                    ? 'Location access is blocked. Allow it in your browser settings and try again.'
+                    : 'Could not get your location. Check that location services are on, then try again.',
+                ),
+              ),
+            { enableHighAccuracy: false, maximumAge: 0, timeout: 15000 },
+          ),
+        )
+      }
+      try {
+        await shareLocation(point)
+        setShareMessage(point ? 'Location shared' : 'Shared location removed')
+      } catch {
+        setShareMessage('Could not update shared location.')
+      }
+    } catch (error) {
+      setShareMessage(error instanceof Error ? error.message : 'Could not update shared location.')
+    } finally {
+      setSharing(false)
+    }
+  }
 
   const locationRequest = useRef(0)
   const pendingCenter = useRef(false)
@@ -271,7 +320,7 @@ export function WorldMap({
   }, [real, locale, demo, online, attempt])
   useEffect(() => {
     const world = map.current
-    if (!pendingCenter.current || !real || !loaded || !world || !position) return
+    if (!pendingCenter.current || !real || !world || !position) return
     pendingCenter.current = false
     world.jumpTo({ center: position, zoom: 15 })
   }, [real, loaded, position])
@@ -368,6 +417,27 @@ export function WorldMap({
       marker.remove()
     }
   }, [loaded, position, real, t])
+  useEffect(() => {
+    const world = map.current
+    if (!real || !loaded || !world || !sharedLocations) return
+    const markers = sharedLocations
+      .filter((row) => row.player_id !== locationOwner && Date.parse(row.shared_at) > +now - 86400000)
+      .map((row) => {
+        const pin = document.createElement('span')
+        pin.className = 'crew-location-marker'
+        pin.setAttribute('role', 'img')
+        pin.setAttribute('aria-label', t('Last location shared by {name}', { name: row.name }))
+        pin.title =
+          row.name +
+          ' · ' +
+          new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(
+            new Date(row.shared_at),
+          )
+        pin.textContent = row.name
+        return new maplibre.Marker({ element: pin }).setLngLat([row.longitude, row.latitude]).addTo(world)
+      })
+    return () => markers.forEach((marker) => marker.remove())
+  }, [loaded, real, sharedLocations, locationOwner, now, locale, t])
   const referencePoint = position ?? homeBase
   const referenceLng = referencePoint?.[0]
   const referenceLat = referencePoint?.[1]
@@ -451,6 +521,50 @@ export function WorldMap({
         <p className={placeSubtitle ? 'world-place-district' : undefined}>
           {placeSubtitle || t('Every street has a story.')}
         </p>
+        {shareLocation && !picking && (
+          <details className="crew-location-share">
+            <summary className="map-mode">{t('Crew locations')}</summary>
+            <div className="crew-location-content">
+              <p>{t('Sharing sends one point to your crew. It disappears after 24 hours.')}</p>
+              <button
+                className="button"
+                type="button"
+                disabled={sharing}
+                onClick={() => void shareCurrentLocation()}
+              >
+                {t('Share my current location')}
+              </button>
+              {ownLocation && (
+                <button
+                  className="button"
+                  type="button"
+                  disabled={sharing}
+                  onClick={() => void shareCurrentLocation(true)}
+                >
+                  {t('Remove my shared location')}
+                </button>
+              )}
+              {shareMessage && <p role="status">{t(shareMessage)}</p>}
+              {visibleLocations
+                ?.filter((row) => row.player_id !== locationOwner)
+                .map((row) => (
+                  <button
+                    key={row.player_id}
+                    type="button"
+                    className="button"
+                    disabled={!loaded}
+                    onClick={() => {
+                      interacted.current = true
+                      cancelLocate()
+                      map.current?.jumpTo({ center: [row.longitude, row.latitude], zoom: 15 })
+                    }}
+                  >
+                    {row.name} · {dateFormat.format(new Date(row.shared_at))}
+                  </button>
+                ))}
+            </div>
+          </details>
+        )}
         {demo && (
           <button
             type="button"

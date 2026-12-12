@@ -152,6 +152,32 @@ export async function saveHomeBase(client: SupabaseClient, crew: string, [lng, l
   data(await client.rpc('sq_save_home_base', { crew, lat, lng }))
 }
 
+export type SharedLocation = { player_id: string; longitude: number; latitude: number; shared_at: string }
+
+export async function loadSharedLocations(client: SupabaseClient, crew: string) {
+  return data(
+    await client
+      .from('sq_shared_locations')
+      .select('player_id,longitude,latitude,shared_at')
+      .eq('crew_id', crew)
+      .returns<SharedLocation[]>(),
+  )
+}
+
+export async function saveSharedLocation(
+  client: SupabaseClient,
+  crew: string,
+  point: [number, number] | null,
+) {
+  data(
+    await client.rpc('sq_share_location', {
+      group_id: crew,
+      lng: point?.[0] ?? null,
+      lat: point?.[1] ?? null,
+    }),
+  )
+}
+
 type RapportRow = {
   from_id: string
   toward_id: string

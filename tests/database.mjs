@@ -851,4 +851,44 @@ assert.equal(
 console.log(
   'Surprise quests verified: schedule deduplication, per-player opt-in, pause, private visibility and fixed rewards.',
 )
+
+await p.exec('reset role')
+await p.exec(
+  readFileSync(
+    new URL('../supabase/migrations/20261212160000_shared_locations.sql', import.meta.url),
+    'utf8',
+  ),
+)
+const sharePoint = 'select public.sq_share_location($1,$2,$3)'
+const points = 'select count(*) from public.sq_shared_locations where crew_id=$1'
+await as(first)
+await scalar(sharePoint, [household, 25.25, 54.7])
+await scalar(sharePoint, [household, 25.26, 54.71])
+assert.equal(await scalar(points, [household]), 1)
+await assert.rejects(scalar(sharePoint, [household, 181, 54.7]))
+await assert.rejects(p.query('update public.sq_shared_locations set longitude=10'))
+await as(second)
+assert.equal(
+  await scalar('select longitude from public.sq_shared_locations where player_id=$1', [first]),
+  25.26,
+)
+await scalar(sharePoint, [household, null, null])
+assert.equal(await scalar(points, [household]), 1)
+await scalar(sharePoint, [household, 25.28, 54.72])
+assert.equal(await scalar(points, [household]), 2)
+await as(third)
+assert.equal(await scalar(points, [household]), 0)
+await assert.rejects(scalar(sharePoint, [household, 25.1, 54.1]))
+await as(first)
+await scalar(sharePoint, [household, null, null])
+assert.equal(await scalar(points, [household]), 1)
+await p.exec('reset role')
+await p.query("update public.sq_shared_locations set shared_at=now()-interval '24 hours' where crew_id=$1", [
+  household,
+])
+await as(first)
+assert.equal(await scalar(points, [household]), 0)
+console.log(
+  'Last shared locations verified: one point per player, crew isolation, owner-only updates and deletion, coordinate validation and expiry.',
+)
 await p.close()
