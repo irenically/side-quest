@@ -2,8 +2,9 @@ import { useLocale } from './locale'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
-import { ArrowRight, MapPin, Radio } from 'lucide-react'
+import { ArrowRight, Heart, MapPin, PawPrint, Radio, Sparkles, Users } from 'lucide-react'
 import { categories, type Favorite } from './game'
+import { missionPresets } from './missionPresets'
 const schema = z
   .object({
     title: z
@@ -58,6 +59,7 @@ const schema = z
       }
   })
 export type Draft = z.infer<typeof schema>
+const presetIcons = { self: Sparkles, relationship: Heart, pet: PawPrint, crew: Users, mystery: Sparkles }
 export function MissionForm({
   draft,
   partner,
@@ -86,6 +88,8 @@ export function MissionForm({
     control,
     getValues,
     setValue,
+    reset,
+    setFocus,
     formState: { errors },
   } = useForm<Draft>({
     resolver: zodResolver(schema),
@@ -102,8 +106,47 @@ export function MissionForm({
   })
   const values = useWatch({ control })
   const liveRepeat = live && !!values.recurrence
+  const presetButton = (preset: (typeof missionPresets)[number]) => {
+    const Icon = presetIcons[preset.category]
+    return (
+      <button
+        type="button"
+        key={preset.title}
+        disabled={busy}
+        className="mission-preset"
+        style={{ borderColor: categories[preset.category].color + '65' }}
+        onClick={() => {
+          const current = getValues()
+          reset({
+            ...current,
+            title: t(preset.title),
+            description: t(preset.description),
+            category: preset.category,
+            assignee: partner ? preset.assignee : 'me',
+            recipient: undefined,
+            petId: preset.category === 'pet' ? current.petId : undefined,
+            place: current.place === 'map' ? 'map' : preset.place,
+            private: preset.assignee === 'me' ? current.private : false,
+          })
+          requestAnimationFrame(() => setFocus('title'))
+        }}
+      >
+        <Icon size={19} style={{ color: categories[preset.category].color }} aria-hidden="true" />
+        <span>{t(preset.title)}</span>
+        <ArrowRight size={14} aria-hidden="true" />
+      </button>
+    )
+  }
   return (
     <form className="mission-form" onSubmit={handleSubmit(onSubmit)}>
+      <section className="mission-presets" aria-labelledby="mission-presets-title">
+        <h2 id="mission-presets-title">{t('Quest ideas')}</h2>
+        <div className="mission-preset-grid">{missionPresets.slice(0, 4).map(presetButton)}</div>
+        <details>
+          <summary>{t('More quest ideas')}</summary>
+          <div className="mission-preset-grid">{missionPresets.slice(4).map(presetButton)}</div>
+        </details>
+      </section>
       <label>
         {t('Mission title')}
         <input placeholder={t('e.g. Operation: Caffeine')} {...register('title')} />

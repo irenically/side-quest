@@ -138,6 +138,42 @@ export const russian: Readonly<Record<string, string>> = {
   'Could not save changes to the mission.': 'Не удалось сохранить изменения задания.',
   'Enter a title and up to 20 objectives of 200 characters each.':
     'Укажи название и не более 20 целей до 200 символов каждая.',
+  'Quest ideas': 'Идеи для квестов',
+  'More quest ideas': 'Ещё идеи для квестов',
+  'Coffee for two': 'Кофе для двоих',
+  'Make or pick up coffee and take a little time together.':
+    'Приготовьте или купите кофе и проведите немного времени вместе.',
+  'Phones down': 'Вечер без телефонов',
+  'Pick a moment to hang out together with your phones put away.':
+    'Выберите время побыть вместе и отложите телефоны.',
+  'Play with the pet': 'Поиграть с питомцем',
+  'Pick a favorite toy and make time to play.': 'Возьми любимую игрушку питомца и немного поиграй с ним.',
+  'Go for a walk': 'Прогуляться',
+  'Head out for a little while and pick whichever route feels good.':
+    'Выйди на свежий воздух и выбери маршрут по настроению.',
+  'A surprise date': 'Свидание-сюрприз',
+  'Plan one small surprise you think you’ll both enjoy.':
+    'Придумай небольшой сюрприз, который понравится вам обоим.',
+  'Cook something together': 'Приготовить что-нибудь вместе',
+  'Pick a dish, split the prep and share what you make.':
+    'Выберите блюдо, разделите подготовку и попробуйте то, что получилось.',
+  'Movie night': 'Вечер кино',
+  'Pick a movie together and get the snacks ready.':
+    'Выберите фильм вместе и приготовьте что-нибудь вкусное.',
+  'Discover a new spot': 'Найти новое место',
+  'Pick a new café, park or corner of the city and go explore.':
+    'Выберите новое кафе, парк или уголок города и отправляйтесь на разведку.',
+  'Refill the water bowl': 'Обновить воду в миске',
+  'Rinse the bowl and refill it with fresh water.': 'Сполосни миску и налей свежую воду.',
+  'A proper break': 'Устроить себе перерыв',
+  'Take a moment for something restful that feels right today.':
+    'Найди немного времени на отдых, который тебе сегодня подходит.',
+  'Read a chapter': 'Прочитать главу',
+  'Find a comfy spot and read a little from a book you enjoy.':
+    'Устройся поудобнее и почитай книгу, которая тебе нравится.',
+  'Send a compliment': 'Сделать комплимент',
+  'Tell your partner one specific thing you appreciate about them.':
+    'Скажи партнёру, за что именно ты его ценишь.',
   Kiss: 'Поцелуй',
   Hugs: 'Обнимашки',
   'Want a kiss? Only if you feel like it.': 'Хочешь поцеловаться? Только если тебе хочется.',
