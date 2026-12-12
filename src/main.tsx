@@ -16,11 +16,9 @@ import './style.css'
 const base = import.meta.env.BASE_URL
 const Router = base === '/' ? BrowserRouter : HashRouter
 
-const explicitDemo = new URLSearchParams(window.location.search).get('demo') === '1'
 const demo =
-  explicitDemo ||
-  (!liveClient &&
-    (import.meta.env.VITE_GAME_MODE === 'demo' || (import.meta.env.DEV && !import.meta.env.VITE_GAME_MODE)))
+  !liveClient &&
+  (import.meta.env.VITE_GAME_MODE === 'demo' || (import.meta.env.DEV && !import.meta.env.VITE_GAME_MODE))
 const cache = new QueryClient()
 
 function Setup() {
@@ -36,7 +34,7 @@ createRoot(document.getElementById('root')!).render(
   <LocalizationProvider>
     {demo || liveClient ? (
       <QueryClientProvider client={cache}>
-        <Router>{demo ? <DemoApp /> : <LiveApp demoLink={base + '?demo=1'} />}</Router>
+        <Router>{demo ? <DemoApp /> : <LiveApp />}</Router>
       </QueryClientProvider>
     ) : (
       <Setup />

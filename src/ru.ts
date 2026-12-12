@@ -66,6 +66,8 @@ export const russian: Readonly<Record<string, string>> = {
   'Do one small thing that would make your partner’s day easier.':
     'Сделай одну мелочь, которая облегчит день партнёра.',
 
+  'Enter the game': 'Вход в игру',
+  'Life is better in co-op.': 'Вместе веселее',
   You: 'Ты',
   'I’ll organize · +50 Relationship XP': 'Я организую · +50 XP отношений',
   'Keep this quest hidden until I reveal it': 'Держать квест в секрете, пока я его не открою',

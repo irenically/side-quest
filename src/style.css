@@ -2191,3 +2191,97 @@ input[type='checkbox'] {
 .setup-guide > ol p {
   margin: 3px 0 0;
 }
+
+.login-screen {
+  background: #151025;
+  padding-inline: max(0px, env(safe-area-inset-left), env(safe-area-inset-right));
+  padding-block: 0 env(safe-area-inset-bottom);
+  align-content: start;
+}
+.login-card {
+  overflow: hidden;
+  width: min(100%, 540px);
+  border: 0;
+  border-radius: 0;
+  background: #151025;
+  padding: 0 24px 26px;
+  gap: 14px;
+}
+.login-card header {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 3px;
+  min-height: clamp(248px, 75vw, 390px);
+  margin-inline: -24px;
+  padding: calc(env(safe-area-inset-top) + 64px) 16px 0;
+  background: linear-gradient(0deg, #151025, transparent 36%, #140c20aa 100%),
+    url('./assets/login-boulevard.webp') center 56% / cover;
+}
+.login-card header select {
+  position: absolute;
+  right: 16px;
+  top: calc(env(safe-area-inset-top) + 12px);
+  background: #191227eb;
+  border-color: #ac76cb;
+}
+.login-card header h1 {
+  font-size: clamp(40px, 12vw, 82px);
+  line-height: .92;
+  white-space: nowrap;
+  text-shadow: 2px 5px 0 #110a1e, 0 8px 22px #160b22;
+}
+.login-card header h1 span {
+  color: #ff627a;
+}
+.login-card header p {
+  font-size: clamp(17px, 4.7vw, 25px);
+  font-weight: 600;
+  font-style: italic;
+  text-shadow: 0 2px 10px #110a1e;
+}
+.login-card h2 {
+  font-size: clamp(32px, 9vw, 43px);
+}
+.login-card form input {
+  min-height: 45px;
+  border-color: #8d659f;
+  background: #181127;
+  font-size: max(16px, 1rem);
+}
+.login-submit.button.primary {
+  min-height: 48px;
+  justify-content: center;
+  width: 100%;
+  background: linear-gradient(105deg, #ff6f60, #fa3180);
+  color: #1a0d23;
+  font-size: 18px;
+}
+.login-card .account-links {
+  justify-content: space-between;
+  column-gap: 16px;
+}
+.login-card .account-links .button {
+  background: transparent;
+  border: 0;
+  padding: 6px 0;
+  text-decoration: underline;
+  text-decoration-color: #b575cd;
+  text-underline-offset: 5px;
+}
+
+@media (min-width: 700px) {
+  .login-screen {
+    align-items: start;
+    padding-top: max(24px, env(safe-area-inset-top));
+  }
+
+  .login-card {
+    border-radius: 14px;
+    border: 1px solid #583a60;
+    box-shadow: 0 14px 55px #0e0819;
+  }
+}

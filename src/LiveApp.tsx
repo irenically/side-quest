@@ -1,7 +1,7 @@
 import type { LithuanianHoliday } from './lithuanianCalendar'
 import type { Birthday, BirthdayEdit } from './birthdays'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, ArrowUpRight, House, KeyRound, LogOut } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, House, KeyRound, LogOut } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { AccountSettings } from './AccountSettings'
@@ -85,11 +85,23 @@ const authErrors: Record<AuthCode, string> = {
   unavailable: 'Sign-in is temporarily unavailable.',
 }
 
-function AccountScreen({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+function AccountScreen({
+  children,
+  wide = false,
+  cinematic = false,
+}: {
+  children: ReactNode
+  wide?: boolean
+  cinematic?: boolean
+}) {
   const { locale, setLocale, t } = useLocale()
   return (
-    <main className="account-screen">
-      <section className={wide ? 'account-card crew-onboarding' : 'account-card'}>
+    <main className={cinematic ? 'account-screen login-screen' : 'account-screen'}>
+      <section
+        className={
+          cinematic ? 'account-card login-card' : wide ? 'account-card crew-onboarding' : 'account-card'
+        }
+      >
         <header>
           <h1>
             SIDE <span>QUEST</span>
@@ -102,6 +114,7 @@ function AccountScreen({ children, wide = false }: { children: ReactNode; wide?:
             <option value="en">English</option>
             <option value="ru">Русский</option>
           </select>
+          {cinematic && <p>{t('Life is better in co-op.')}</p>}
         </header>
         {children}
       </section>
@@ -109,7 +122,7 @@ function AccountScreen({ children, wide = false }: { children: ReactNode; wide?:
   )
 }
 
-function Login({ demoLink, invited }: { demoLink: string; invited: boolean }) {
+function Login({ invited }: { invited: boolean }) {
   const { t } = useLocale()
   const [mode, setMode] = useState<'login' | 'signup' | 'recover'>('login')
   const [busy, setBusy] = useState(false)
@@ -139,8 +152,10 @@ function Login({ demoLink, invited }: { demoLink: string; invited: boolean }) {
     setBusy(false)
   }
   return (
-    <AccountScreen>
-      <h2>{t(mode === 'recover' ? 'Reset password' : mode === 'login' ? 'Sign in' : 'Create account')}</h2>
+    <AccountScreen cinematic>
+      <h2>
+        {t(mode === 'recover' ? 'Reset password' : mode === 'login' ? 'Enter the game' : 'Create account')}
+      </h2>
       {recovered && <p role="status">{t('Password reset. Sign in with your new password.')}</p>}
       {invited && <p>{t('Sign in or create an account to accept your crew invitation.')}</p>}
       <form className="mission-form" onSubmit={submit}>
@@ -190,7 +205,7 @@ function Login({ demoLink, invited }: { demoLink: string; invited: boolean }) {
             )}
           </p>
         )}
-        <button className="button primary" disabled={busy}>
+        <button className="button primary login-submit" disabled={busy}>
           {t(
             busy
               ? 'Please wait…'
@@ -200,6 +215,7 @@ function Login({ demoLink, invited }: { demoLink: string; invited: boolean }) {
                   ? 'Sign in'
                   : 'Create account',
           )}
+          {mode === 'login' && !busy && <ArrowRight size={19} aria-hidden />}
         </button>
       </form>
       <div className="account-links">
@@ -227,7 +243,6 @@ function Login({ demoLink, invited }: { demoLink: string; invited: boolean }) {
             {t('Forgot password?')}
           </button>
         )}
-        <a href={demoLink}>{t('Try the demo')}</a>
       </div>
       <SetupGuide />
     </AccountScreen>
@@ -646,7 +661,7 @@ function SignedIn({
   )
 }
 
-export function LiveApp({ demoLink }: { demoLink: string }) {
+export function LiveApp() {
   const { t } = useLocale()
   const [session, setSession] = useState<Session | null>()
   const [invitation, setInvitation] = useState(() => parseInvitation(window.location.href))
@@ -679,6 +694,6 @@ export function LiveApp({ demoLink }: { demoLink: string }) {
       dismissInvitation={dismissInvitation}
     />
   ) : (
-    <Login demoLink={demoLink} invited={!!invitation} />
+    <Login invited={!!invitation} />
   )
 }
