@@ -376,38 +376,342 @@ export function operate(game: Game, id: string, action: Action, now = nowFor(gam
 export const levelFor = (xp: number) => Math.floor(xp / 250) + 1
 export const total = (game: Game, player = game.player) =>
   (game.baseXP ?? 1120) + game.awards.filter((a) => a.player === player).reduce((s, a) => s + a.xp, 0)
-export const achievements = [
-  { id: 'first', title: 'First Move', hint: 'Complete your first mission', goal: 1 },
-  { id: 'arrival', title: 'District Arrival', hint: 'Enter Vice District', goal: 1, starter: true },
-  { id: 'cats', title: 'Cat Mafia', hint: 'Complete 7 pet-care missions', goal: 7, category: 'pet' },
-  { id: 'crew', title: 'Partners in Crime', hint: 'Complete 25 co-op missions', goal: 25, category: 'crew' },
-  { id: 'regular', title: 'District Regular', hint: 'Complete 10 missions', goal: 10 },
+export const achievementGroups = ['general', 'self', 'relationship', 'crew', 'pet', 'world'] as const
+export type AchievementGroup = (typeof achievementGroups)[number]
+type AchievementMatch = (award: Award, mission: Mission | undefined) => boolean
+type Achievement = {
+  id: string
+  title: string
+  hint: string
+  group: AchievementGroup
+  goal: number
+  starter?: boolean
+  match?: AchievementMatch
+  measure?: 'xp' | 'categories' | 'places' | 'pets'
+}
+
+const categoryIs =
+  (category: Category): AchievementMatch =>
+  (award) =>
+    award.category === category
+const named =
+  (category: Category, pattern: RegExp): AchievementMatch =>
+  (award, mission) =>
+    award.category === category && pattern.test(mission?.title ?? '')
+const coOp: AchievementMatch = (_, mission) => (mission?.assigned.length ?? 0) > 1
+const sideQuest: AchievementMatch = (_, mission) => mission?.kind === 'request'
+const pinned: AchievementMatch = (_, mission) => mission?.place === 'map' && !!mission.point
+const atHome: AchievementMatch = (_, mission) => mission?.place === 'home'
+const recurring: AchievementMatch = (_, mission) => !!mission?.recurrence
+const objectives: AchievementMatch = (_, mission) => !!mission?.objectives?.length
+
+export const achievements: readonly Achievement[] = [
+  { id: 'first', title: 'First Move', hint: 'Complete your first mission', group: 'general', goal: 1 },
   {
-    id: 'caffeine',
-    title: 'Caffeine Dealer',
-    hint: 'Complete 10 coffee missions',
-    goal: 10,
-    category: 'relationship',
-    pattern: /coffee|caffeine/i,
+    id: 'arrival',
+    title: 'District Arrival',
+    hint: 'Open your world',
+    group: 'general',
+    goal: 1,
+    starter: true,
+  },
+  { id: 'regular', title: 'District Regular', hint: 'Complete 10 missions', group: 'general', goal: 10 },
+  { id: 'seasoned', title: 'Main Character', hint: 'Complete 25 missions', group: 'general', goal: 25 },
+  { id: 'legend', title: 'Local Legend', hint: 'Complete 100 missions', group: 'general', goal: 100 },
+  {
+    id: 'variety',
+    title: 'A Little of Everything',
+    hint: 'Earn XP in 4 different categories',
+    group: 'general',
+    goal: 4,
+    measure: 'categories',
+  },
+  {
+    id: 'thousand',
+    title: 'A Thousand Little Wins',
+    hint: 'Earn 1,000 XP from missions',
+    group: 'general',
+    goal: 1000,
+    measure: 'xp',
+  },
+  {
+    id: 'checklist',
+    title: 'The Whole Plan',
+    hint: 'Complete 5 missions with objectives',
+    group: 'general',
+    goal: 5,
+    match: objectives,
+  },
+  {
+    id: 'ritual',
+    title: 'Little Rituals',
+    hint: 'Complete 5 recurring missions',
+    group: 'general',
+    goal: 5,
+    match: recurring,
+  },
+  {
+    id: 'self-first',
+    title: 'Me Time',
+    hint: 'Complete your first personal mission',
+    group: 'self',
+    goal: 1,
+    match: categoryIs('self'),
+  },
+  {
+    id: 'self-five',
+    title: 'Recharge Station',
+    hint: 'Complete 5 personal missions',
+    group: 'self',
+    goal: 5,
+    match: categoryIs('self'),
+  },
+  {
+    id: 'self-twenty',
+    title: 'In My Element',
+    hint: 'Complete 20 personal missions',
+    group: 'self',
+    goal: 20,
+    match: categoryIs('self'),
   },
   {
     id: 'grass',
     title: 'Touch Grass',
     hint: 'Complete 10 walking missions',
+    group: 'self',
     goal: 10,
-    category: 'self',
-    pattern: /walk|touch grass/i,
+    match: named('self', /walk|touch grass|прогул|пройти|свежий воздух/iu),
   },
-] as const
-export const achievementCount = (g: Game, a: (typeof achievements)[number]) =>
-  'starter' in a
-    ? 1
-    : g.awards.filter(
-        (x) =>
-          x.player === g.player &&
-          (!('category' in a) || a.category === x.category) &&
-          (!('pattern' in a) || a.pattern.test(g.missions.find((m) => m.id === x.mission)?.title || '')),
-      ).length
+  {
+    id: 'water',
+    title: 'Water Break',
+    hint: 'Complete 5 hydration missions',
+    group: 'self',
+    goal: 5,
+    match: named('self', /hydration|drink water|выпей вод|водный баланс|пить воду/iu),
+  },
+  {
+    id: 'rest',
+    title: 'Do Not Disturb',
+    hint: 'Complete 5 rest missions',
+    group: 'self',
+    goal: 5,
+    match: named('self', /rest|nap|break|wind down|отдох|отдых|перерыв/iu),
+  },
+  {
+    id: 'relationship-first',
+    title: 'The Little Things',
+    hint: 'Complete your first relationship mission',
+    group: 'relationship',
+    goal: 1,
+    match: categoryIs('relationship'),
+  },
+  {
+    id: 'relationship-ten',
+    title: 'In Sync',
+    hint: 'Complete 10 relationship missions',
+    group: 'relationship',
+    goal: 10,
+    match: categoryIs('relationship'),
+  },
+  {
+    id: 'relationship-xp',
+    title: 'Good Together',
+    hint: 'Earn 1,000 Relationship XP',
+    group: 'relationship',
+    goal: 1000,
+    measure: 'xp',
+    match: categoryIs('relationship'),
+  },
+  {
+    id: 'caffeine',
+    title: 'Caffeine Dealer',
+    hint: 'Complete 10 coffee missions',
+    group: 'relationship',
+    goal: 10,
+    match: named('relationship', /coffee|caffeine|кофе|кофеин/iu),
+  },
+  {
+    id: 'kiss',
+    title: 'Seal It with a Kiss',
+    hint: 'Complete 5 kiss missions',
+    group: 'relationship',
+    goal: 5,
+    match: named('relationship', /^(kiss|поцелуй)$/iu),
+  },
+  {
+    id: 'hug',
+    title: 'Hug Dealer',
+    hint: 'Complete 5 hug missions',
+    group: 'relationship',
+    goal: 5,
+    match: named('relationship', /^(hugs?|обнимашки)$/iu),
+  },
+  {
+    id: 'request-first',
+    title: 'Message Received',
+    hint: 'Complete a side quest from another player',
+    group: 'crew',
+    goal: 1,
+    match: sideQuest,
+  },
+  {
+    id: 'request-ten',
+    title: 'Always on the Radio',
+    hint: 'Complete 10 side quests from other players',
+    group: 'crew',
+    goal: 10,
+    match: sideQuest,
+  },
+  {
+    id: 'coop-first',
+    title: 'Better in Co-op',
+    hint: 'Complete your first co-op mission',
+    group: 'crew',
+    goal: 1,
+    match: coOp,
+  },
+  {
+    id: 'coop-five',
+    title: 'Crew Chemistry',
+    hint: 'Complete 5 co-op missions',
+    group: 'crew',
+    goal: 5,
+    match: coOp,
+  },
+  {
+    id: 'crew',
+    title: 'Partners in Crime',
+    hint: 'Complete 25 co-op missions',
+    group: 'crew',
+    goal: 25,
+    match: coOp,
+  },
+  {
+    id: 'home',
+    title: 'Home Sweet HQ',
+    hint: 'Complete 10 missions at Home Base',
+    group: 'crew',
+    goal: 10,
+    match: atHome,
+  },
+  {
+    id: 'pet-first',
+    title: 'The Boss Has Noticed',
+    hint: 'Complete your first pet-care mission',
+    group: 'pet',
+    goal: 1,
+    match: categoryIs('pet'),
+  },
+  {
+    id: 'cats',
+    title: 'Cat Mafia',
+    hint: 'Complete 7 pet-care missions',
+    group: 'pet',
+    goal: 7,
+    match: categoryIs('pet'),
+  },
+  {
+    id: 'pet-twenty',
+    title: 'On the Boss’s Payroll',
+    hint: 'Complete 20 pet-care missions',
+    group: 'pet',
+    goal: 20,
+    match: categoryIs('pet'),
+  },
+  {
+    id: 'pet-xp',
+    title: 'Trusted Human',
+    hint: 'Earn 1,000 Pet Care XP',
+    group: 'pet',
+    goal: 1000,
+    measure: 'xp',
+    match: categoryIs('pet'),
+  },
+  {
+    id: 'pet-two',
+    title: 'Friends of the Furry',
+    hint: 'Complete missions for 2 different pets',
+    group: 'pet',
+    goal: 2,
+    measure: 'pets',
+    match: categoryIs('pet'),
+  },
+  {
+    id: 'map-first',
+    title: 'Pin Drop',
+    hint: 'Complete your first mission on the map',
+    group: 'world',
+    goal: 1,
+    match: pinned,
+  },
+  {
+    id: 'map-ten',
+    title: 'Around the Block',
+    hint: 'Complete 10 missions on the map',
+    group: 'world',
+    goal: 10,
+    match: pinned,
+  },
+  {
+    id: 'map-three',
+    title: 'Local Knowledge',
+    hint: 'Complete missions at 3 different map locations',
+    group: 'world',
+    goal: 3,
+    match: pinned,
+    measure: 'places',
+  },
+  {
+    id: 'map-ten-places',
+    title: 'Off the Beaten Path',
+    hint: 'Complete missions at 10 different map locations',
+    group: 'world',
+    goal: 10,
+    match: pinned,
+    measure: 'places',
+  },
+  {
+    id: 'mystery',
+    title: 'Open the Mystery Box',
+    hint: 'Complete 3 mystery missions',
+    group: 'world',
+    goal: 3,
+    match: categoryIs('mystery'),
+  },
+]
+
+export function achievementProgress(game: Game) {
+  const missions = new Map(game.missions.map((mission) => [mission.id, mission]))
+  const progress = game.awards
+    .filter((award) => award.player === game.player)
+    .map((award) => ({ award, mission: missions.get(award.mission) }))
+  return achievements.map((achievement) => {
+    const entries = achievement.match
+      ? progress.filter(({ award, mission }) => achievement.match!(award, mission))
+      : progress
+    let count = achievement.starter ? 1 : entries.length
+    if (achievement.measure === 'xp') count = entries.reduce((sum, { award }) => sum + award.xp, 0)
+    if (achievement.measure === 'categories') count = new Set(entries.map(({ award }) => award.category)).size
+    if (achievement.measure === 'places')
+      count = new Set(
+        entries.flatMap(({ mission }) =>
+          mission?.point ? [mission.point.map((value) => value.toFixed(4)).join(',')] : [],
+        ),
+      ).size
+    if (achievement.measure === 'pets')
+      count = new Set(
+        entries.flatMap(({ award, mission }) => {
+          const pet = mission?.petId ?? (award.contact === 'boss' ? award.contact : undefined)
+          return pet ? [pet] : []
+        }),
+      ).size
+    return { ...achievement, count }
+  })
+}
+
+export const achievementCount = (game: Game, achievement: Achievement) =>
+  achievementProgress(game).find(({ id }) => id === achievement.id)?.count ?? 0
 export const petTitles = [
   'Suspicious Human',
   'Food Provider',

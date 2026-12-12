@@ -1956,3 +1956,69 @@ input[type='checkbox'] {
 
 .quick-kiss { color: #ffc1d5; border-color: #82506a; }
 .quick-hug { color: #e4c9ff; border-color: #74568f; }
+
+.achievement-gallery-header,
+.achievement-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  margin-block: 12px;
+}
+
+.achievement-gallery-header .subhead {
+  margin: 0;
+}
+
+.achievement-gallery-header > span,
+.achievement-filters label {
+  color: #c9b9d3;
+  font-size: 13px;
+}
+
+.achievement-filters label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.achievement-list {
+  padding: 0;
+  list-style: none;
+}
+
+.achievement-medal.earned {
+  border-color: color-mix(in srgb, var(--medal) 56%, #302439);
+}
+
+.achievement-emblem {
+  position: relative;
+  display: grid;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--medal) 50%, #302439);
+  border-radius: 8px;
+  color: var(--medal);
+  background: color-mix(in srgb, var(--medal) 13%, #1a1325);
+}
+
+.achievement-emblem svg + svg {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  background: #23182f;
+}
+
+.achievement-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.achievement-text progress {
+  width: 100%;
+  height: 5px;
+  accent-color: var(--medal);
+}

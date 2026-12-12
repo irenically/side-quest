@@ -17,8 +17,7 @@ import {
   HeartHandshake,
   House,
   List,
-  LockKeyhole,
-  Map,
+  Map as MapIcon,
   MapPin,
   Plus,
   Settings2,
@@ -32,8 +31,7 @@ import {
 import { WorldMap, CategoryIcon } from './WorldMap'
 import {
   addMission,
-  achievements,
-  achievementCount,
+  achievementProgress,
   canNotify,
   categories,
   petTitle,
@@ -59,6 +57,7 @@ import { invitationLink } from './invitations'
 import { PushSettings } from './PushSettings'
 import { ProfileEditor } from './ProfileEditor'
 import { Birthdays } from './Birthdays'
+import { AchievementGallery } from './AchievementGallery'
 import { AccountSettings } from './AccountSettings'
 import { MissionEditor } from './MissionEditor'
 import { MissionForm, type Draft } from './MissionForm'
@@ -77,7 +76,7 @@ type QuickInvite = keyof typeof quickInvites
 
 const terminal = ['completed', 'expired', 'declined', 'cancelled', 'archived']
 const nav = [
-  { path: '/', label: 'World', icon: Map },
+  { path: '/', label: 'World', icon: MapIcon },
   { path: '/missions', label: 'Missions', icon: List },
   { path: '/new', label: 'New Mission', icon: Plus },
   { path: '/crew', label: 'Crew', icon: Users },
@@ -472,16 +471,21 @@ export function App(
     } else updated = update((g) => operate(g, m.id, act))
     const gained = total(updated) - xp
     if (act === 'complete' && gained > 0) {
-      const unlock = achievements
-        .filter((a) => achievementCount(game, a) < a.goal && achievementCount(updated, a) >= a.goal)
-        .map((a) => a.title)
+      const previous = new Map(achievementProgress(game).map(({ id, count }) => [id, count]))
+      const unlock = achievementProgress(updated)
+        .filter(({ id, count, goal }) => (previous.get(id) ?? 0) < goal && count >= goal)
+        .map(({ title }) => title)
       setSelected(undefined)
       setAnnouncement(undefined)
       if (
         game.settings.intensity === 'low' ||
         (m.kind === 'daily' && levelFor(total(updated)) === level && !unlock.length)
       )
-        setToast(t('Mission passed  ·  +{xp} XP', { xp: gained }))
+        setToast(
+          unlock.length
+            ? t('Achievement unlocked: {title}', { title: unlock.map((tTitle) => t(tTitle)).join(' · ') })
+            : t('Mission passed  ·  +{xp} XP', { xp: gained }),
+        )
       else setCelebrate({ m, xp: gained, level: levelFor(total(updated)) > level, unlock })
       if (game.settings.sound) sound(true)
       if (game.settings.vibration) navigator.vibrate?.([35, 45, 65])
@@ -1134,24 +1138,7 @@ export function App(
                     )
                   })}
               </div>
-              <h2 className="subhead">{t('ACHIEVEMENTS')}</h2>
-              <div className="page-grid">
-                {achievements.map((a) => {
-                  const count = achievementCount(game, a)
-                  return (
-                    <div className="achievement" key={a.id}>
-                      {count >= a.goal ? <Trophy size={20} /> : <LockKeyhole size={18} />}
-                      <span>
-                        <strong>{t(a.title)}</strong>
-                        <small>{t(a.hint)}</small>
-                      </span>
-                      <b>
-                        {Math.min(count, a.goal)}/{a.goal}
-                      </b>
-                    </div>
-                  )
-                })}
-              </div>
+              <AchievementGallery game={game} />
               {game.awards.some((award) => award.player === player.id) && (
                 <>
                   <h2 className="subhead">{t('XP HISTORY')}</h2>

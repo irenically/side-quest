@@ -3,6 +3,7 @@ import {
   addMission,
   achievements,
   achievementCount,
+  achievementProgress,
   canNotify,
   initialize,
   materialize,
@@ -118,5 +119,50 @@ describe('recurrence', () => {
       '2027-03-23',
       '2027-03-25',
     ])
+  })
+})
+
+describe('achievement collection', () => {
+  it('counts the player’s completed quests and earned XP by category', () => {
+    let game = operate(operate(initialize(), 'coffee', 'accept'), 'coffee', 'complete')
+    game = operate(game, 'boss', 'complete')
+    const count = (id: string, player = game.player) =>
+      achievementProgress({ ...game, player }).find((item) => item.id === id)?.count
+    expect(count('request-first')).toBe(1)
+    expect(count('relationship-xp')).toBe(100)
+    expect(count('pet-first')).toBe(1)
+    expect(count('variety')).toBe(2)
+    expect(count('thousand')).toBe(160)
+    expect(count('thousand', 'jax')).toBe(0)
+  })
+
+  it('counts unique map locations and pets from the award ledger', () => {
+    let game = initialize()
+    const record = (id: string, point: [number, number]) => {
+      game = addMission(
+        game,
+        {
+          id,
+          title: id,
+          description: '',
+          category: 'self',
+          xp: 50,
+          place: 'map',
+          point,
+          owner: 'nova',
+          assigned: ['nova'],
+          state: 'available',
+        },
+        new Date(),
+      )
+      game = operate(game, id, 'complete')
+    }
+    record('first visit', [25, 54])
+    record('second visit', [25, 54])
+    record('third visit', [25.2, 54])
+    const awards = achievementProgress(game)
+    expect(awards.find((item) => item.id === 'map-ten')?.count).toBe(3)
+    expect(awards.find((item) => item.id === 'map-three')?.count).toBe(2)
+    expect(awards.find((item) => item.id === 'pet-two')?.count).toBe(0)
   })
 })
