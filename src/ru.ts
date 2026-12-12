@@ -138,6 +138,12 @@ export const russian: Readonly<Record<string, string>> = {
   'Could not save changes to the mission.': 'Не удалось сохранить изменения задания.',
   'Enter a title and up to 20 objectives of 200 characters each.':
     'Укажи название и не более 20 целей до 200 символов каждая.',
+  Kiss: 'Поцелуй',
+  Hugs: 'Обнимашки',
+  'Want a kiss? Only if you feel like it.': 'Хочешь поцеловаться? Только если тебе хочется.',
+  'Want a hug? Only if you feel like it.': 'Хочешь обняться? Только если тебе хочется.',
+  'Quick side quests': 'Быстрые сайд-квесты',
+  'Choose who to invite': 'Кого пригласить?',
   'Important dates': 'Важные даты',
   'These dates are shared with your crew. Choose the reminders you want in your device’s push settings.':
     'Даты видны группировке. Выбери, о каких событиях получать пуши на этом устройстве.',

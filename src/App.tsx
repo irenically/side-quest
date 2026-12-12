@@ -13,6 +13,8 @@ import {
   PawPrint,
   Clock3,
   Crosshair,
+  Heart,
+  HeartHandshake,
   House,
   List,
   LockKeyhole,
@@ -67,6 +69,12 @@ const dateLabel = (d: string, locale: string) =>
 const tint = (category: Category) => ({ '--accent': categories[category].color }) as CSSProperties
 const loc = (m: Mission, t: (message: string) => string) =>
   m.place === 'map' ? m.location || t('Pinned location') : m.place === 'home' ? t('Home Base') : t('Anywhere')
+const quickInvites = {
+  kiss: { label: 'Kiss', description: 'Want a kiss? Only if you feel like it.', icon: Heart },
+  hug: { label: 'Hugs', description: 'Want a hug? Only if you feel like it.', icon: HeartHandshake },
+} as const
+type QuickInvite = keyof typeof quickInvites
+
 const terminal = ['completed', 'expired', 'declined', 'cancelled', 'archived']
 const nav = [
   { path: '/', label: 'World', icon: Map },
@@ -235,6 +243,8 @@ export function App(
   const now = nowFor(game)
   const navigate = useNavigate()
   const url = useLocation()
+  const [quickInvite, setQuickInvite] = useState<QuickInvite>()
+  const sendingQuickInvite = useRef(false)
   const [editing, setEditing] = useState(false)
   const [selected, setSelected] = useState(() => {
     const id = new URLSearchParams(window.location.search).get('mission')
@@ -294,7 +304,8 @@ export function App(
   )
   const contactPet = live?.pets.find((pet) => pet.id === contact)
   const petContact = contact === 'boss' || !!contactPet
-  const other = players.find((p) => p.id !== game.player)
+  const recipients = players.filter((p) => p.id !== game.player)
+  const other = recipients[0]
   const [busy, setBusy] = useState(false)
   const [inviteUrl, setInviteUrl] = useState('')
   const startBasePicker = () => {
@@ -392,7 +403,7 @@ export function App(
         !mission.objectives?.some((step) => step.checked) &&
         ['available', 'incoming', 'upcoming'].includes(status(mission, now)))
   const missionPet = live?.pets.find((pet) => pet.id === mission?.petId)
-  const waiting = missions.find((m) => m.id === announcement)
+  const waiting = available.find((m) => m.id === announcement)
   const world = url.pathname === '/' || picking
   const localTime = stamp(now)
   useEffect(() => {
@@ -414,7 +425,11 @@ export function App(
     if (next !== game) update((g) => materialize(g, nowFor(g)))
   })
   useEffect(() => {
-    if (!canNotify(game, localTime) || panel || selected || celebrate || announcement) return
+    if (announcement && !waiting) {
+      setAnnouncement(undefined)
+      return
+    }
+    if (!canNotify(game, localTime) || panel || quickInvite || selected || celebrate || announcement) return
     const next = available.find(
       (m) => m.notify && stateOf(m) !== 'active' && !(game.dismissed[player.id] || []).includes(m.id),
     )
@@ -489,7 +504,7 @@ export function App(
       )
     }
   }
-  const create = async (data: Draft) => {
+  const create = async (data: Draft, quick = false) => {
     if (busy) return
     const recipient = players.find((p) => p.id === data.recipient && p.id !== player.id) ?? other
     const request = data.assignee === 'partner' && !!recipient
@@ -555,9 +570,32 @@ export function App(
             : undefined
         return addMission(favorite ? { ...g, favorites: [...(g.favorites || []), favorite] } : g, m, now)
       })
-    setDraft(emptyDraft)
-    navigate('/')
+    if (quick) setQuickInvite(undefined)
+    else {
+      setDraft(emptyDraft)
+      navigate('/')
+    }
     setToast(request ? t('Side quest sent') : t('Mission added to the world'))
+  }
+  const sendQuickInvite = async (kind: QuickInvite, recipient: string) => {
+    if (busy || sendingQuickInvite.current || !recipients.some((p) => p.id === recipient)) return
+    const { label, description } = quickInvites[kind]
+    sendingQuickInvite.current = true
+    try {
+      await create(
+        {
+          ...emptyDraft,
+          title: t(label),
+          description: t(description),
+          category: 'relationship',
+          assignee: 'partner',
+          recipient,
+        },
+        true,
+      )
+    } finally {
+      sendingQuickInvite.current = false
+    }
   }
   const journal = missions.filter((m) => {
     const s = stateOf(m)
@@ -741,6 +779,27 @@ export function App(
           </div>
           {!picking && (
             <aside className="feed">
+              {!!recipients.length && (
+                <div className="quick-invites" role="group" aria-label={t('Quick side quests')}>
+                  {(Object.keys(quickInvites) as QuickInvite[]).map((kind) => {
+                    const { icon: Icon, label } = quickInvites[kind]
+                    return (
+                      <button
+                        key={kind}
+                        type="button"
+                        className={'button quick-' + kind}
+                        disabled={busy}
+                        onClick={() => {
+                          if (recipients.length > 1) setQuickInvite(kind)
+                          else if (other) void sendQuickInvite(kind, other.id)
+                        }}
+                      >
+                        <Icon size={18} aria-hidden="true" /> {t(label)}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
               <div className="feed-header">
                 <span className="eyebrow">
                   <i />
@@ -880,7 +939,7 @@ export function App(
                 live={!!live}
                 busy={busy}
                 favorites={game.favorites || []}
-                onSubmit={create}
+                onSubmit={(data) => void create(data)}
                 onPick={(data) => {
                   setDraft(data)
                   setPicking(true)
@@ -1150,6 +1209,32 @@ export function App(
         ))}
       </nav>
       <AnimatePresence>
+        {quickInvite && (
+          <Modal
+            key="quick-invite"
+            title={t('Choose who to invite')}
+            onClose={() => setQuickInvite(undefined)}
+          >
+            <h2>{t('Choose who to invite')}</h2>
+            <div className="dialog-list">
+              {recipients.map((recipient) => (
+                <button
+                  key={recipient.id}
+                  type="button"
+                  className="contact-card"
+                  disabled={busy}
+                  onClick={() => void sendQuickInvite(quickInvite, recipient.id)}
+                >
+                  {avatarFor(recipient.id)}
+                  <span>
+                    <strong>{displayName(recipient.name)}</strong>
+                  </span>
+                  <ChevronRight size={18} />
+                </button>
+              ))}
+            </div>
+          </Modal>
+        )}
         {mission && (
           <Modal
             key="mission"
@@ -1622,7 +1707,7 @@ export function App(
             )}
           </Modal>
         )}
-        {waiting && !panel && !selected && !celebrate && (
+        {waiting && !panel && !quickInvite && !selected && !celebrate && (
           <motion.aside
             className="transmission"
             style={tint(waiting.category)}
