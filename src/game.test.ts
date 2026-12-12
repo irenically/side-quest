@@ -5,6 +5,8 @@ import {
   achievementCount,
   achievementProgress,
   canNotify,
+  changeRapportConsent,
+  rapportScore,
   initialize,
   materialize,
   operate,
@@ -164,5 +166,53 @@ describe('achievement collection', () => {
     expect(awards.find((item) => item.id === 'map-ten')?.count).toBe(3)
     expect(awards.find((item) => item.id === 'map-three')?.count).toBe(2)
     expect(awards.find((item) => item.id === 'pet-two')?.count).toBe(0)
+  })
+})
+
+describe('directional game affinity', () => {
+  const now = new Date('2027-01-06T12:00:00Z')
+  const closes = new Date('2027-01-07T12:00:00Z')
+  const withDeadline = () => {
+    const game = initialize()
+    return {
+      ...game,
+      missions: game.missions.map((mission) =>
+        mission.id === 'coffee' ? { ...mission, deadline: closes.toISOString() } : mission,
+      ),
+    }
+  }
+  const enableBoth = (game = withDeadline()) => {
+    const first = changeRapportConsent({ ...game, player: 'jax' }, 'nova', true, now)
+    return changeRapportConsent({ ...first, player: 'nova' }, 'jax', true, now)
+  }
+  it('awards the requester’s direction and decays toward 50 without changing XP', () => {
+    const accepted = operate(withDeadline(), 'coffee', 'accept', now)
+    const completed = operate(accepted, 'coffee', 'complete', now)
+    expect(rapportScore(completed, 'jax', 'nova', now)).toBe(58)
+    expect(rapportScore(completed, 'nova', 'jax', now)).toBe(50)
+    expect(rapportScore(completed, 'jax', 'nova', new Date(+now + 7 * 86400000))).toBe(54)
+    expect(completed.awards[0].xp).toBe(100)
+    expect(operate(completed, 'coffee', 'complete', now)).toBe(completed)
+    expect(rapportScore(operate(initialize(), 'boss', 'complete'), 'jax', 'nova')).toBe(58)
+    expect(rapportScore(operate(initialize(), 'water', 'complete'), 'jax', 'nova')).toBe(50)
+  })
+  it('requires mutual consent and penalizes only an explicit decline or accepted deadline', () => {
+    const one = changeRapportConsent(withDeadline(), 'jax', true, now)
+    expect(rapportScore(operate(one, 'coffee', 'decline', now), 'jax', 'nova', now)).toBe(50)
+    const both = enableBoth()
+    const declined = operate(both, 'coffee', 'decline', now)
+    expect(rapportScore(declined, 'jax', 'nova', now)).toBe(46)
+    expect(declined.awards).toEqual([])
+    expect(rapportScore(declined, 'jax', 'nova', new Date(+now + 7 * 86400000))).toBe(48)
+    const accepted = operate(both, 'coffee', 'accept', now)
+    expect(rapportScore(both, 'jax', 'nova', closes)).toBe(50)
+    expect(rapportScore(accepted, 'jax', 'nova', now)).toBe(50)
+    expect(rapportScore(accepted, 'jax', 'nova', closes)).toBe(44)
+    expect(rapportScore(changeRapportConsent(accepted, 'jax', false, now), 'jax', 'nova', closes)).toBe(50)
+    expect(
+      rapportScore(operate({ ...accepted, player: 'jax' }, 'coffee', 'cancel', now), 'jax', 'nova', closes),
+    ).toBe(50)
+    const completed = operate(accepted, 'coffee', 'complete', now)
+    expect(completed.rapportEvents?.map((event) => event.kind)).toEqual(['completed'])
   })
 })

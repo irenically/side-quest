@@ -33,6 +33,8 @@ import {
   addMission,
   achievementProgress,
   canNotify,
+  changeRapportConsent,
+  requestHasRapportPenalties,
   categories,
   petTitle,
   levelFor,
@@ -57,6 +59,7 @@ import { invitationLink } from './invitations'
 import { PushSettings } from './PushSettings'
 import { ProfileEditor } from './ProfileEditor'
 import { Birthdays } from './Birthdays'
+import { RapportPanel } from './RapportPanel'
 import { AchievementGallery } from './AchievementGallery'
 import { AccountSettings } from './AccountSettings'
 import { MissionEditor } from './MissionEditor'
@@ -1138,6 +1141,17 @@ export function App(
                     )
                   })}
               </div>
+              <RapportPanel
+                game={game}
+                now={now}
+                contacts={players
+                  .filter((contact) => contact.id !== player.id)
+                  .map((contact) => ({ id: contact.id, name: displayName(contact.name) }))}
+                onConsent={async (id, enabled) => {
+                  if (live) await live.setRapportConsent(id, enabled)
+                  else update((current) => changeRapportConsent(current, id, enabled))
+                }}
+              />
               <AchievementGallery game={game} />
               {game.awards.some((award) => award.player === player.id) && (
                 <>
@@ -1317,6 +1331,19 @@ export function App(
                     {dateLabel(mission.deadline, locale)}
                   </p>
                 )}
+                {stateOf(mission) === 'incoming' && requestHasRapportPenalties(game, mission) && (
+                  <p className="date">
+                    {t(
+                      mission.deadline
+                        ? 'Game affinity: −4 if declined, −6 if accepted and missed.'
+                        : 'Game affinity: −4 if declined.',
+                    )}
+                  </p>
+                )}
+                {stateOf(mission) === 'active' &&
+                  game.rapportEvents?.some(
+                    (event) => event.mission === mission.id && event.kind === 'missed',
+                  ) && <p className="date">{t('Game affinity: −6 if the deadline is missed.')}</p>}
                 {mission.objectives?.map((o, index) => (
                   <label className="objective" key={index}>
                     <input
@@ -1714,6 +1741,15 @@ export function App(
             <div className="eyebrow">{t('INCOMING TRANSMISSION')}</div>
             <h3>{waiting.title}</h3>
             <p>{waiting.description}</p>
+            {stateOf(waiting) === 'incoming' && requestHasRapportPenalties(game, waiting) && (
+              <p>
+                {t(
+                  waiting.deadline
+                    ? 'Game affinity: −4 if declined, −6 if accepted and missed.'
+                    : 'Game affinity: −4 if declined.',
+                )}
+              </p>
+            )}
             <div className="dialog-actions">
               {stateOf(waiting) === 'incoming' && (
                 <button

@@ -1,4 +1,19 @@
 export const russian: Readonly<Record<string, string>> = {
+  You: 'Ты',
+  'GAME AFFINITY': 'ИГРОВОЕ ОТНОШЕНИЕ',
+  'Recent quest actions move these scores. Over time, they drift back toward 50.':
+    'Недавние поступки в квестах меняют эти шкалы. Со временем они возвращаются к 50.',
+  'Allow declines and missed deadlines to lower affinity': 'Учитывать отказы и пропущенные дедлайны',
+  'Both players opted in': 'Оба игрока согласились',
+  'Waiting for the other player': 'Ждём согласия второго игрока',
+  'The other player opted in': 'Второй игрок согласился',
+  'Effects off': 'Снижения отключены',
+  'Could not save affinity settings.': 'Не удалось сохранить настройки игрового отношения.',
+  'Game affinity: −4 if declined, −6 if accepted and missed.':
+    'Игровое отношение снизится на 4 за отказ или на 6 за пропуск принятого квеста.',
+  'Game affinity: −4 if declined.': 'Игровое отношение снизится на 4 за отказ.',
+  'Game affinity: −6 if the deadline is missed.': 'Игровое отношение снизится на 6 за пропуск дедлайна.',
+
   '+1 day': '+1 день',
   '+1 hour': '+1 час',
   '+1 week': '+1 неделя',

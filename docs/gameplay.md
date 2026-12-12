@@ -8,3 +8,20 @@
 - Recurring occurrences have deterministic IDs per local date. The demo materializes up to 35 days of history. In the live world, new occurrences start at the configured local time on or after the chosen date, or the first future match if no date is given. Each occurrence closes at the next release by default. A configured cutoff can close it earlier and can cross midnight. The author can stop the schedule from an occurrence without losing completions or XP. Checking off optional missions is always voluntary, and expired opportunities stay out of the active feed.
 - Muting announcements or entering quiet hours leaves the inbox available. Pausing hides optional opportunities in the feed while keeping pet care visible at Home Base.
 - Reputation records completed actions. It carries no claim about relationship quality, personal worth, or animal wellbeing.
+
+## Game affinity
+
+Reputation shows two directions per pair, each starting at 50. A completed partner
+request adds 8 points from the requester toward the player who did it. Co-op
+participation adds 8 from the other assigned players toward each contributor.
+An individual, visible Home Base, relationship, or crew quest adds 8 from crew
+mates toward the player who did it. Private quests are excluded. The score stays
+between 0 and 100 and each event loses half its influence per week. XP is
+independent and existing mission awards still apply.
+
+If both players opt in for their pair, declining a partner request lowers the
+requester's score toward the recipient by 4. Accepting a request with a hard deadline
+schedules a 6-point decrease at that deadline. Completing or cancelling before the
+deadline clears it, as does either player opting out before it takes effect. No
+penalty applies to ignoring an unaccepted request or missing a suggested time.
+Rating events start with the feature rollout.

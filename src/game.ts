@@ -61,7 +61,16 @@ export interface Award {
   mission: string
   contact?: string
 }
+export type RapportConsent = { from: string; toward: string }
+export type RapportEvent = RapportConsent & {
+  mission: string
+  kind: 'completed' | 'declined' | 'missed'
+  at: string
+}
+
 export interface Game {
+  rapportEvents?: RapportEvent[]
+  rapportConsent?: RapportConsent[]
   player: string
   baseXP?: number
   missions: Mission[]
@@ -316,6 +325,93 @@ export function materialize(game: Game, now: Date): Game {
   }
   return out.length === game.missions.length ? game : { ...game, missions: out }
 }
+const rapportPoints = { completed: 8, declined: -4, missed: -6 }
+const sameDirection = (pair: RapportConsent, from: string, toward: string) =>
+  pair.from === from && pair.toward === toward
+
+export function allowsRapportPenalty(game: Game, from: string, toward: string) {
+  return !!game.rapportConsent?.some((pair) => sameDirection(pair, from, toward))
+}
+
+export function changeRapportConsent(game: Game, toward: string, enabled: boolean, now = nowFor(game)): Game {
+  const from = game.player
+  const consent = (game.rapportConsent ?? []).filter((pair) => !sameDirection(pair, from, toward))
+  return {
+    ...game,
+    rapportConsent: enabled ? [...consent, { from, toward }] : consent,
+    rapportEvents: enabled
+      ? game.rapportEvents
+      : game.rapportEvents?.filter(
+          (event) =>
+            event.kind !== 'missed' ||
+            Date.parse(event.at) <= +now ||
+            (!sameDirection(event, from, toward) && !sameDirection(event, toward, from)),
+        ),
+  }
+}
+
+export function rapportScore(game: Game, from: string, toward: string, now = nowFor(game)) {
+  const points = (game.rapportEvents ?? [])
+    .filter((event) => sameDirection(event, from, toward) && Date.parse(event.at) <= +now)
+    .reduce((sum, event) => {
+      const weeks = (+now - Date.parse(event.at)) / (7 * 86400000)
+      return sum + rapportPoints[event.kind] * 2 ** -weeks
+    }, 50)
+  return Math.round(Math.max(0, Math.min(100, points)))
+}
+
+export function requestHasRapportPenalties(game: Game, mission: Mission) {
+  const [recipient] = mission.assigned
+  return (
+    !mission.private &&
+    mission.assigned.length === 1 &&
+    mission.owner !== recipient &&
+    allowsRapportPenalty(game, mission.owner, recipient) &&
+    allowsRapportPenalty(game, recipient, mission.owner)
+  )
+}
+
+function applyRapport(game: Game, mission: Mission, next: Mission, now: Date) {
+  const events = game.rapportEvents ?? []
+  if (mission.private || next.state === mission.state) return events
+  const player = game.player
+  const record = (from: string, toward: string, kind: RapportEvent['kind'], at = now.toISOString()) => ({
+    from,
+    toward,
+    mission: mission.id,
+    kind,
+    at,
+  })
+  if (mission.state === 'incoming' && requestHasRapportPenalties(game, mission)) {
+    if (next.state === 'declined') return [...events, record(mission.owner, player, 'declined')]
+    if (next.state === 'active' && mission.deadline)
+      return [...events, record(mission.owner, player, 'missed', mission.deadline)]
+  }
+  const kept = events.filter(
+    (event) =>
+      event.mission !== mission.id ||
+      event.kind !== 'missed' ||
+      (next.state !== 'completed' && Date.parse(event.at) <= +now),
+  )
+  if (next.state !== 'completed') return kept
+  const crew = players.map(({ id }) => id)
+  const contributors = next.done ?? []
+  const positive = contributors.flatMap((toward) => {
+    const observers =
+      crew.includes(mission.owner) && !mission.assigned.includes(mission.owner)
+        ? [mission.owner]
+        : mission.assigned.length > 1
+          ? mission.assigned
+          : mission.place === 'home' || ['relationship', 'crew'].includes(mission.category)
+            ? crew
+            : []
+    return observers
+      .filter((from) => from !== toward && crew.includes(from))
+      .map((from) => record(from, toward, 'completed'))
+  })
+  return [...kept, ...positive]
+}
+
 export type Action = 'accept' | 'decline' | 'complete' | 'cancel' | 'archive' | 'track'
 export function operate(game: Game, id: string, action: Action, now = nowFor(game)): Game {
   const m = game.missions.find((x) => x.id === id)
@@ -371,7 +467,12 @@ export function operate(game: Game, id: string, action: Action, now = nowFor(gam
       awards = [...awards, ...newAwards]
     }
   } else return game
-  return { ...game, awards, missions: game.missions.map((x) => (x.id === id ? next : x)) }
+  return {
+    ...game,
+    awards,
+    rapportEvents: applyRapport(game, m, next, now),
+    missions: game.missions.map((x) => (x.id === id ? next : x)),
+  }
 }
 export const levelFor = (xp: number) => Math.floor(xp / 250) + 1
 export const total = (game: Game, player = game.player) =>

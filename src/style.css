@@ -2058,3 +2058,23 @@ input[type='checkbox'] {
   color: #f7ecfa;
   text-align: left;
 }
+
+.rapport-panel {
+  margin-block: 24px;
+}
+.rapport-panel > p {
+  color: var(--muted);
+}
+.rapport-card {
+  --accent: #ff78ad;
+  display: grid;
+  gap: 12px;
+}
+.rapport-card meter {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+}
+.rapport-card meter::-webkit-meter-optimum-value {
+  background: var(--accent);
+}

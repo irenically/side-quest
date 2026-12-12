@@ -2,7 +2,7 @@ import { vilniusCalendarDay, type LithuanianHoliday } from './lithuanianCalendar
 import type { Birthday, BirthdayEdit } from './birthdays'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { MissionChanges } from './MissionEditor'
-import type { Action, Award, Favorite, Game, Mission } from './game'
+import type { Action, Award, Favorite, Game, Mission, RapportEvent } from './game'
 
 export interface Player {
   id: string
@@ -148,43 +148,92 @@ export async function saveHomeBase(client: SupabaseClient, crew: string, [lng, l
   data(await client.rpc('sq_save_home_base', { crew, lat, lng }))
 }
 
+type RapportRow = {
+  from_id: string
+  toward_id: string
+  mission_id: string
+  kind: RapportEvent['kind']
+  at: string
+}
+
+async function loadRapportEvents(client: SupabaseClient, crew: string): Promise<RapportEvent[]> {
+  const events: RapportEvent[] = []
+  const size = 500
+  for (let offset = 0; ; offset += size) {
+    const page = data(
+      await client
+        .from('sq_rapport_events')
+        .select('from_id,toward_id,mission_id,kind,at')
+        .eq('crew_id', crew)
+        .order('mission_id')
+        .order('from_id')
+        .order('toward_id')
+        .order('kind')
+        .range(offset, offset + size - 1)
+        .returns<RapportRow[]>(),
+    )
+    events.push(
+      ...page.map((row) => ({
+        from: row.from_id,
+        toward: row.toward_id,
+        mission: row.mission_id,
+        kind: row.kind,
+        at: row.at,
+      })),
+    )
+    if (page.length < size) return events
+  }
+}
+
+export async function saveRapportConsent(
+  client: SupabaseClient,
+  crew: string,
+  partner: string,
+  enabled: boolean,
+) {
+  data(await client.rpc('sq_set_rapport_consent', { group_id: crew, partner, opt_in: enabled }))
+}
+
 export async function loadLiveWorld(client: SupabaseClient, user: string, crew: string) {
-  const [roster, rows, xp, places, pref, pets, birthdays, holidays] = await Promise.all([
-    client
-      .from('profiles')
-      .select('id,nickname,display_name,avatar_path')
-      .order('nickname')
-      .returns<ProfileRow[]>(),
-    client
-      .from('mission_instances')
-      .select(
-        '*,mission_templates(definition,next_release,timezone),mission_participants(player_id),mission_completions(player_id),mission_objectives(ordinal,title,completed_at)',
-      )
-      .eq('crew_id', crew)
-      .order('release_at', { ascending: false })
-      .returns<MissionRow[]>(),
-    client
-      .from('xp_transactions')
-      .select('mission_id,player_id,amount,category')
-      .eq('player_id', user)
-      .returns<{ mission_id: string; player_id: string; amount: number; category: Award['category'] }[]>(),
-    client.from('saved_locations').select('id,name,latitude,longitude,home_base').eq('crew_id', crew),
-    client.from('user_preferences').select('settings').eq('player_id', user).maybeSingle(),
-    client
-      .from('pets')
-      .select('id,name,species,nickname,description,npc_role,avatar_path')
-      .eq('crew_id', crew)
-      .order('name')
-      .returns<PetRow[]>(),
-    client
-      .from('sq_birthdays')
-      .select(
-        'id,member_id,contact_name,birth_month,birth_day,remind_days,occasion_kind,occasion_year,holiday_code',
-      )
-      .eq('crew_id', crew)
-      .returns<Birthday[]>(),
-    client.rpc('sq_lithuanian_days', { first_year: vilniusCalendarDay(new Date()).getUTCFullYear() }),
-  ])
+  const [roster, rows, xp, places, pref, pets, birthdays, holidays, rapportConsent, rapportEvents] =
+    await Promise.all([
+      client
+        .from('profiles')
+        .select('id,nickname,display_name,avatar_path')
+        .order('nickname')
+        .returns<ProfileRow[]>(),
+      client
+        .from('mission_instances')
+        .select(
+          '*,mission_templates(definition,next_release,timezone),mission_participants(player_id),mission_completions(player_id),mission_objectives(ordinal,title,completed_at)',
+        )
+        .eq('crew_id', crew)
+        .order('release_at', { ascending: false })
+        .returns<MissionRow[]>(),
+      client
+        .from('xp_transactions')
+        .select('mission_id,player_id,amount,category')
+        .eq('player_id', user)
+        .returns<{ mission_id: string; player_id: string; amount: number; category: Award['category'] }[]>(),
+      client.from('saved_locations').select('id,name,latitude,longitude,home_base').eq('crew_id', crew),
+      client.from('user_preferences').select('settings').eq('player_id', user).maybeSingle(),
+      client
+        .from('pets')
+        .select('id,name,species,nickname,description,npc_role,avatar_path')
+        .eq('crew_id', crew)
+        .order('name')
+        .returns<PetRow[]>(),
+      client
+        .from('sq_birthdays')
+        .select(
+          'id,member_id,contact_name,birth_month,birth_day,remind_days,occasion_kind,occasion_year,holiday_code',
+        )
+        .eq('crew_id', crew)
+        .returns<Birthday[]>(),
+      client.rpc('sq_lithuanian_days', { first_year: vilniusCalendarDay(new Date()).getUTCFullYear() }),
+      client.from('sq_rapport_consent').select('from_id,toward_id').eq('crew_id', crew).eq('enabled', true),
+      loadRapportEvents(client, crew),
+    ])
   const profiles = data(roster)
   const avatarPaths = profiles.flatMap((p) => (p.avatar_path ? [p.avatar_path] : []))
   const signed = avatarPaths.length
@@ -270,6 +319,8 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
   const game: Game = {
     player: user,
     baseXP: 0,
+    rapportConsent: data(rapportConsent).map((pair) => ({ from: pair.from_id, toward: pair.toward_id })),
+    rapportEvents,
     missions,
     templates: [],
     awards: data(xp).map((a) => ({

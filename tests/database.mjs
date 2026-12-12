@@ -651,4 +651,74 @@ assert.deepEqual((await p.query(claimBirthday, ['2031-06-30T10:00Z'])).rows, [
 console.log(
   'Lithuanian holidays and occasions verified: 16 statutory dates, moveable Easter, yearly anniversaries and separate notification opt-in.',
 )
+
+await p.exec('reset role')
+await p.exec(
+  readFileSync(new URL('../supabase/migrations/20261212120000_rapport.sql', import.meta.url), 'utf8'),
+)
+const consent = 'select public.sq_set_rapport_consent($1,$2,$3)'
+const request =
+  "select public.create_mission($1,'Rapport fixture','', 'relationship',40,array[$2::uuid],closes=>now()+interval '1 hour')"
+const missionAction = 'select public.mission_action($1,$2)'
+const eventKinds = async (mission) =>
+  (
+    await p.query('select kind from public.sq_rapport_events where mission_id=$1 order by kind', [mission])
+  ).rows.map((row) => row.kind)
+await as(first)
+const unilateral = await scalar(request, [household, second])
+await scalar(consent, [household, second, true])
+await as(second)
+await scalar(missionAction, [unilateral, 'decline'])
+assert.deepEqual(await eventKinds(unilateral), [])
+await scalar(consent, [household, first, true])
+await as(first)
+const accepted = await scalar(request, [household, second])
+const cancelled = await scalar(request, [household, second])
+const declined = await scalar(request, [household, second])
+const optingOut = await scalar(request, [household, second])
+const privateWork = await scalar(
+  "select public.create_mission($1,'Private prep','','relationship',40,array[$2::uuid],restricted=>true)",
+  [household, first],
+)
+await scalar(missionAction, [privateWork, 'complete'])
+assert.deepEqual(await eventKinds(privateWork), [])
+await as(second)
+await scalar(missionAction, [accepted, 'accept'])
+await scalar(missionAction, [cancelled, 'accept'])
+await scalar(missionAction, [optingOut, 'accept'])
+await scalar(missionAction, [declined, 'decline'])
+assert.deepEqual(await eventKinds(accepted), ['missed'])
+assert.equal(
+  await scalar(
+    'select at=deadline_at and at>now() from public.sq_rapport_events join public.mission_instances on mission_id=id where id=$1',
+    [accepted],
+  ),
+  true,
+)
+await scalar(missionAction, [accepted, 'complete'])
+await scalar(missionAction, [accepted, 'complete'])
+assert.deepEqual(await eventKinds(accepted), ['completed'])
+assert.deepEqual(await eventKinds(declined), ['declined'])
+assert.equal(await scalar('select count(*) from public.xp_transactions where mission_id=$1', [declined]), 0)
+assert.equal(
+  await scalar('select from_id=$2 and toward_id=$3 from public.sq_rapport_events where mission_id=$1', [
+    accepted,
+    first,
+    second,
+  ]),
+  true,
+)
+await as(first)
+await scalar(missionAction, [cancelled, 'cancel'])
+assert.deepEqual(await eventKinds(cancelled), [])
+await scalar(consent, [household, second, false])
+assert.deepEqual(await eventKinds(optingOut), [])
+await as(third)
+assert.equal(await scalar('select count(*) from public.sq_rapport_events'), 0)
+assert.equal(await scalar('select count(*) from public.sq_rapport_consent'), 0)
+await assert.rejects(scalar(consent, [household, first, true]))
+await assert.rejects(p.exec('delete from public.sq_rapport_events'))
+console.log(
+  'Game affinity verified: pair consent, reserved deadlines, cancellation, opt-out, private quests, no XP deductions, and outsider isolation.',
+)
 await p.close()

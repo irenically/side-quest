@@ -29,6 +29,7 @@ import {
   saveBirthday,
   removeBirthday,
   savePreferences,
+  saveRapportConsent,
   saveHomeBase,
   saveLiveProfile,
   type Crew,
@@ -41,6 +42,7 @@ import type { Action, Game, Mission } from './game'
 
 export type LiveAccess = {
   game: Game
+  setRapportConsent: (partner: string, enabled: boolean) => Promise<void>
   players: Player[]
   pets: Pet[]
   birthdays: Birthday[]
@@ -437,6 +439,11 @@ function GameSession({
         { event: '*', schema: 'public', table: 'sq_birthdays', filter: 'crew_id=eq.' + crew.id },
         refresh,
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'sq_rapport_consent', filter: 'crew_id=eq.' + crew.id },
+        refresh,
+      )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mission_objectives' }, refresh)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, refresh)
       .on(
@@ -472,6 +479,10 @@ function GameSession({
         .then(() => savePreferences(client, game))
         .catch(() => setPreferenceError(true))
       return game
+    },
+    async setRapportConsent(partner, enabled) {
+      await saveRapportConsent(client, crew.id, partner, enabled)
+      await reload()
     },
     async saveBirthday(edit, id) {
       await saveBirthday(client, crew.id, edit, id)
