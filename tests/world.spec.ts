@@ -260,4 +260,7 @@ test('opens the setup guide and platform installation steps from mobile settings
   await page.getByText('Add Side Quest to your home screen', { exact: true }).click()
   await expect(page.getByRole('heading', { name: 'iPhone / iPad', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Android', exact: true })).toBeVisible()
+  const iPhoneSteps = page.locator('.device-guide .guide-steps').first()
+  await expect(iPhoneSteps.locator('.guide-step-visual > span')).toHaveText(['1', '2', '3'])
+  await expect(iPhoneSteps.locator('.guide-step-visual svg')).toHaveCount(3)
 })

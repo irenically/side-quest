@@ -1,3 +1,5 @@
+import { BellRing, EllipsisVertical, PlusSquare, Share, Smartphone } from 'lucide-react'
+import { GuideSteps } from './GuideSteps'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocale } from './locale'
 import {
@@ -12,23 +14,43 @@ import {
 export function InstallGuide() {
   const { t } = useLocale()
   return (
-    <details className="install-guide">
-      <summary>{t('Add Side Quest to your home screen')}</summary>
+    <details className="install-guide device-guide">
+      <summary>
+        <Smartphone size={17} aria-hidden="true" /> {t('Add Side Quest to your home screen')}
+      </summary>
       <h3>iPhone / iPad</h3>
-      <ol>
-        <li>{t('Open Side Quest in Safari and tap Share.')}</li>
-        <li>{t('Tap Add to Home Screen. If Open as Web App appears, leave it enabled, then tap Add.')}</li>
-        <li>
-          {t(
-            'Open Side Quest using the new icon. On iOS or iPadOS 16.4 or newer, enable push notifications in Settings.',
-          )}
-        </li>
-      </ol>
+      <GuideSteps
+        steps={[
+          { icon: Share, color: 'pink', text: t('Open Side Quest in Safari and tap Share.') },
+          {
+            icon: PlusSquare,
+            color: 'peach',
+            text: t('Tap Add to Home Screen. If Open as Web App appears, leave it enabled, then tap Add.'),
+          },
+          {
+            icon: BellRing,
+            color: 'violet',
+            text: t(
+              'Open Side Quest using the new icon. On iOS or iPadOS 16.4 or newer, enable push notifications in Settings.',
+            ),
+          },
+        ]}
+      />
       <h3>Android</h3>
-      <ol>
-        <li>{t('Open Side Quest in Chrome and tap the three-dot menu.')}</li>
-        <li>{t('Tap Add to Home screen, then Install if shown. Confirm and open the new icon.')}</li>
-      </ol>
+      <GuideSteps
+        steps={[
+          {
+            icon: EllipsisVertical,
+            color: 'cyan',
+            text: t('Open Side Quest in Chrome and tap the three-dot menu.'),
+          },
+          {
+            icon: PlusSquare,
+            color: 'peach',
+            text: t('Tap Add to Home screen, then Install if shown. Confirm and open the new icon.'),
+          },
+        ]}
+      />
     </details>
   )
 }

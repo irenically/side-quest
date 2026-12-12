@@ -2185,13 +2185,6 @@ input[type='checkbox'] {
   font: 600 12px var(--display), sans-serif;
 }
 
-.setup-guide > ol > li + li {
-  margin-top: 10px;
-}
-.setup-guide > ol p {
-  margin: 3px 0 0;
-}
-
 .login-screen {
   background: #151025;
   padding-inline: max(0px, env(safe-area-inset-left), env(safe-area-inset-right));
@@ -2285,3 +2278,46 @@ input[type='checkbox'] {
     box-shadow: 0 14px 55px #0e0819;
   }
 }
+
+.setup-guide summary svg {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-inline: 3px;
+}
+.install-guide .guide-steps {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+.guide-step {
+  --step-color: #69ebdc;
+  display: grid;
+  grid-template-columns: 57px minmax(0, 1fr);
+  gap: 11px;
+  align-items: start;
+  padding: 11px;
+  border: 1px solid #40324e;
+  border-inline-start: 2px solid var(--step-color);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--step-color) 9%, #1c152b), #1c152b);
+}
+.guide-step-pink { --step-color: #ff80b6; }
+.guide-step-peach { --step-color: #ffb276; }
+.guide-step-violet { --step-color: #c9a0ff; }
+.guide-step-visual {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--step-color);
+}
+.guide-step-visual span {
+  font: 800 italic 30px/1 var(--display);
+  text-shadow: 0 0 16px color-mix(in srgb, var(--step-color) 45%, transparent);
+}
+.guide-step p {
+  margin: 0;
+  line-height: 1.45;
+}
+.guide-step strong + p { margin-top: 4px; }
+.device-guide h3 { color: #f1d8ff; }
