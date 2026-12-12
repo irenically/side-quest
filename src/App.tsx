@@ -61,6 +61,7 @@ import type { LiveAccess } from './LiveApp'
 import { Avatar } from './Avatar'
 import { PetEditor, PetPortrait, petSpeciesLabel } from './PetEditor'
 import { invitationLink } from './invitations'
+import { SetupGuide } from './SetupGuide'
 import { PushSettings } from './PushSettings'
 import { ProfileEditor } from './ProfileEditor'
 import { Birthdays } from './Birthdays'
@@ -1784,6 +1785,7 @@ export function App(
                   </label>
                 </div>
                 {live && <AccountSettings onSignOut={live.signOut} onLeave={live.leaveCrew} />}
+                <SetupGuide demo={!live} />
                 {live && <PushSettings />}
                 {!live && (
                   <div className="demo-clock">

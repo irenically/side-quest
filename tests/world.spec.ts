@@ -251,3 +251,13 @@ test('releases a private optional surprise that can be skipped without being off
   await page.getByRole('button', { name: 'Archived', exact: true }).click()
   await expect(page.getByRole('button', { name: /Kindness in the Wild/ })).toHaveCount(0)
 })
+
+test('opens the setup guide and platform installation steps from mobile settings', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Player settings and switch player' }).click()
+  await page.getByText('Getting started with Side Quest', { exact: true }).click()
+  await expect(page.getByText('Try your first quest', { exact: true })).toBeVisible()
+  await page.getByText('Add Side Quest to your home screen', { exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'iPhone / iPad', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Android', exact: true })).toBeVisible()
+})

@@ -1,4 +1,20 @@
 export const russian: Readonly<Record<string, string>> = {
+  'Getting started with Side Quest': 'Как начать играть',
+  'Join your crew': 'Своя группировка',
+  'Choose Create account, then create a crew or open an invitation link from someone in your crew. Set your display name and avatar under My profile.':
+    'Создай аккаунт, затем создай свою группировку или открой ссылку-приглашение. Кличку и аватар можно задать в «Моём профиле».',
+  'Try your first quest': 'Первый квест',
+  'Open a quest from World or Missions and complete it to see how XP works. Switch players in Settings to try sending a side quest.':
+    'Открой квест на карте или в журнале и выполни его, чтобы получить XP. В настройках можно сменить игрока и попробовать отправить квест.',
+  'Open New Mission, choose an idea and assign it to yourself or a crew member. Open Missions to find incoming quests and mark completed ones.':
+    'Открой «Новое задание», выбери идею и назначь квест себе или участнику группировки. В журнале «Задания» можно принять входящие квесты и отметить выполненные.',
+  'Set up your map': 'Карта и база',
+  'Use Crew to set Home Base. Tap the crosshair on the map to allow your location. To share a point, open Crew locations and choose Share my current location.':
+    'Задай точку базы в разделе «Команда». Чтобы увидеть себя на карте, нажми прицел и разреши геолокацию. Чтобы отправить свою точку, используй «Где свои» → «Поделиться моей точкой».',
+  'Turn on the alerts you want': 'Уведомления',
+  'Go to My profile → Settings → Push notifications. Choose what to receive, set quiet hours or leave alerts off.':
+    'Открой «Мой профиль» → «Настройки» → «Пуш-уведомления». Выбери, что получать, задай тихие часы или оставь уведомления выключенными.',
+
   'Crew locations': 'Где свои',
   'Sharing sends one point to your crew. It disappears after 24 hours.':
     'Точка будет видна группировке в течение 24 часов.',

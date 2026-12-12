@@ -190,7 +190,6 @@ export function PushSettings() {
         </form>
       )}
       {message && <p role="status">{t(message)}</p>}
-      <InstallGuide />
     </section>
   )
 }

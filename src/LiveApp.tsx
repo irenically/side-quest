@@ -7,7 +7,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { AccountSettings } from './AccountSettings'
 import type { MissionChanges } from './MissionEditor'
 import { App } from './App'
-import { InstallGuide } from './PushSettings'
+import { SetupGuide } from './SetupGuide'
 import { disablePush } from './push'
 import { useLocale } from './locale'
 import { clearInvitation, parseInvitation } from './invitations'
@@ -229,7 +229,7 @@ function Login({ demoLink, invited }: { demoLink: string; invited: boolean }) {
         )}
         <a href={demoLink}>{t('Try the demo')}</a>
       </div>
-      <InstallGuide />
+      <SetupGuide />
     </AccountScreen>
   )
 }
