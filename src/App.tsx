@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
   ArrowDownUp,
@@ -7,10 +7,10 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bell,
+  CalendarDays,
   ChevronDown,
   ChevronRight,
   CircleCheck,
-  PawPrint,
   Clock3,
   Crosshair,
   Heart,
@@ -278,12 +278,12 @@ export function App(
     window.history.replaceState(window.history.state, '', target)
     void navigate('/crew#birthdays', { replace: true })
   }, [live, navigate])
+  const crewView =
+    live && url.hash === '#birthdays' ? 'dates' : live && url.hash === '#settings' ? 'settings' : 'contacts'
+  const pageBody = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (url.pathname === '/crew' && url.hash === '#birthdays') {
-      document.getElementById('birthdays')?.focus({ preventScroll: true })
-      document.getElementById('birthdays')?.scrollIntoView()
-    }
-  }, [url.pathname, url.hash])
+    if (url.pathname === '/crew') pageBody.current?.scrollTo({ top: 0 })
+  }, [url.pathname, crewView])
   const [panel, setPanel] = useState<
     'settings' | 'home' | 'inbox' | 'contacts' | 'profile' | 'pet' | 'edit-pet'
   >()
@@ -906,7 +906,7 @@ export function App(
           )}
         </main>
       ) : (
-        <main className="page">
+        <main className="page" ref={pageBody}>
           {url.pathname === '/missions' && (
             <>
               <div className="page-head">
@@ -999,18 +999,108 @@ export function App(
           )}
           {url.pathname === '/crew' && (
             <>
-              <div className="page-head">
-                <div className="eyebrow">
-                  <i />
-                  {' ' + t('CONTACTS')}
-                </div>
+              <div className="page-head crew-heading">
                 <h1>
                   {t('YOUR') + ' '}
                   <em>{t('CREW')}</em>
                 </h1>
                 <p>{live ? live.crew.name : t('Good company makes for a better adventure.')}</p>
-                {live && (
-                  <div className="account-links">
+              </div>
+              {live && (
+                <nav className="crew-sections" aria-label={t('Crew sections')}>
+                  {(
+                    [
+                      { id: 'contacts', to: '/crew', label: 'Contacts', icon: Users },
+                      { id: 'dates', to: '/crew#birthdays', label: 'Important dates', icon: CalendarDays },
+                      { id: 'settings', to: '/crew#settings', label: 'Manage crew', icon: Settings2 },
+                    ] as const
+                  ).map(({ id, to, label, icon: Icon }) => (
+                    <Link key={id} to={to} aria-current={crewView === id ? 'page' : undefined}>
+                      <Icon size={17} aria-hidden="true" /> {t(label)}
+                    </Link>
+                  ))}
+                </nav>
+              )}
+              {crewView === 'contacts' && (
+                <>
+                  <section className="crew-section" aria-labelledby="crew-members-title">
+                    <h2 id="crew-members-title">{t('Crew members')}</h2>
+                    <div className="page-grid">
+                      {players.map((p) => (
+                        <button
+                          key={p.id}
+                          className="contact-card"
+                          onClick={() => {
+                            setContact(p.id)
+                            setPanel(live && p.id === player.id ? 'profile' : 'contacts')
+                          }}
+                        >
+                          {avatarFor(p.id)}
+                          <span>
+                            <strong>{displayName(p.name)}</strong>
+                            <small>{t(p.title)}</small>
+                          </span>
+                          <ChevronRight size={18} />
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                  <section className="crew-section" aria-labelledby="crew-npcs-title">
+                    <div className="crew-section-heading">
+                      <h2 id="crew-npcs-title">{t('NPC contacts')}</h2>
+                      {live && (
+                        <button type="button" className="button" onClick={() => setPanel('pet')}>
+                          <Plus size={16} /> {t('Add NPC contact')}
+                        </button>
+                      )}
+                    </div>
+                    <div className="page-grid">
+                      {!live && (
+                        <button
+                          type="button"
+                          className="contact-card"
+                          onClick={() => {
+                            setContact('boss')
+                            setPanel('contacts')
+                          }}
+                        >
+                          {avatarFor('boss')}
+                          <span>
+                            <strong>{t('The Boss')}</strong>
+                            <small>{t('Household crime syndicate leader')}</small>
+                          </span>
+                          <ChevronRight size={18} />
+                        </button>
+                      )}
+                      {live?.pets.map((pet) => (
+                        <button
+                          key={pet.id}
+                          className="contact-card"
+                          onClick={() => {
+                            setContact(pet.id)
+                            setPanel('contacts')
+                          }}
+                        >
+                          <PetPortrait url={pet.avatarUrl} />
+                          <span>
+                            <strong>{pet.name}</strong>
+                            <small>
+                              {pet.nickname ||
+                                pet.npcRole ||
+                                (pet.species === 'cat' ? t('The Boss') : petSpeciesLabel(pet.species, t))}
+                            </small>
+                          </span>
+                          <ChevronRight size={18} />
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                </>
+              )}
+              {live && crewView === 'settings' && (
+                <div className="crew-management">
+                  <section className="crew-section" aria-labelledby="crew-invite-title">
+                    <h2 id="crew-invite-title">{t('Invitation link')}</h2>
                     <button
                       className="button primary"
                       disabled={busy}
@@ -1028,15 +1118,6 @@ export function App(
                     >
                       {t('Generate invitation')}
                     </button>
-                    <button type="button" className="button" onClick={startBasePicker}>
-                      <House size={18} /> {t(live.homeBase ? 'Move Home Base' : 'Set Home Base')}
-                    </button>
-                    <button type="button" className="button" onClick={() => setPanel('pet')}>
-                      <PawPrint size={18} /> {t('Add NPC contact')}
-                    </button>
-                    <NavLink to="/crew#birthdays" className="button">
-                      {t('Important dates')}
-                    </NavLink>
                     {inviteUrl && (
                       <div className="crew-invite">
                         <label>
@@ -1059,55 +1140,16 @@ export function App(
                         </button>
                       </div>
                     )}
-                  </div>
-                )}
-              </div>
-              <div className="page-grid">
-                {[
-                  ...players,
-                  ...(!live
-                    ? [{ id: 'boss', name: 'The Boss', title: 'Household crime syndicate leader' }]
-                    : []),
-                ].map((p) => (
-                  <button
-                    key={p.id}
-                    className="contact-card"
-                    onClick={() => {
-                      setContact(p.id)
-                      setPanel(live && p.id === player.id ? 'profile' : 'contacts')
-                    }}
-                  >
-                    {avatarFor(p.id)}
-                    <span>
-                      <strong>{displayName(p.name)}</strong>
-                      <small>{t(p.title)}</small>
-                    </span>
-                    <ChevronRight size={18} />
-                  </button>
-                ))}
-                {live?.pets.map((pet) => (
-                  <button
-                    key={pet.id}
-                    className="contact-card"
-                    onClick={() => {
-                      setContact(pet.id)
-                      setPanel('contacts')
-                    }}
-                  >
-                    <PetPortrait url={pet.avatarUrl} />
-                    <span>
-                      <strong>{pet.name}</strong>
-                      <small>
-                        {pet.nickname ||
-                          pet.npcRole ||
-                          (pet.species === 'cat' ? t('The Boss') : petSpeciesLabel(pet.species, t))}
-                      </small>
-                    </span>
-                    <ChevronRight size={18} />
-                  </button>
-                ))}
-              </div>
-              {live && (
+                  </section>
+                  <section className="crew-section" aria-labelledby="crew-base-title">
+                    <h2 id="crew-base-title">{t('Home Base')}</h2>
+                    <button type="button" className="button" onClick={startBasePicker}>
+                      <House size={18} /> {t(live.homeBase ? 'Move Home Base' : 'Set Home Base')}
+                    </button>
+                  </section>
+                </div>
+              )}
+              {live && crewView === 'dates' && (
                 <Birthdays
                   records={live.birthdays}
                   holidays={live.holidays}

@@ -1860,10 +1860,7 @@ input[type='checkbox'] {
 .birthdays {
   display: grid;
   gap: 14px;
-  margin-block: 24px;
-  border-top: 1px solid #49354e;
-  padding-block: 18px;
-  scroll-margin-top: 85px;
+
 }
 
 .birthdays h2 {
@@ -1922,12 +1919,6 @@ input[type='checkbox'] {
 
 .lithuanian-calendar ul {
   padding-left: 0;
-}
-
-.lithuanian-calendar > a {
-  display: inline-block;
-  margin-top: 12px;
-  color: #f8afcb;
 }
 
 .quick-invites {
@@ -2294,3 +2285,99 @@ input[type='checkbox'] {
 }
 .guide-step strong + p { margin-top: 4px; }
 .device-guide h3 { color: #f1d8ff; }
+
+.crew-heading {
+  margin-bottom: 16px;
+}
+.crew-heading p {
+  margin: 8px 0 0;
+}
+.crew-sections {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  border-bottom: 1px solid #49354e;
+  margin-bottom: 20px;
+}
+.crew-sections a {
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 4px;
+  border-bottom: 2px solid transparent;
+  text-align: center;
+  color: #cabbd1;
+  font-weight: 600;
+}
+.crew-sections a[aria-current='page'] {
+  color: #ffb1d3;
+  border-color: var(--pink);
+  background: #301c3270;
+}
+.crew-section + .crew-section {
+  margin-top: 24px;
+}
+.crew-section h2,
+.birthday-groups h3,
+.lithuanian-calendar h3 {
+  font: 700 22px/1.1 var(--display);
+  margin: 0 0 9px;
+}
+.crew-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+.crew-section-heading h2 {
+  margin: 0;
+}
+.crew-management .crew-section {
+  padding-bottom: 16px;
+  border-bottom: 1px solid #49354e;
+}
+.birthdays h2 {
+  font: 700 26px/1.1 var(--display);
+}
+.birthday-add > summary,
+.lithuanian-holidays > summary {
+  cursor: pointer;
+  color: #ffb1d3;
+  padding: 9px 0;
+  min-height: 42px;
+  font-weight: 600;
+}
+.birthday-add > summary svg {
+  display: inline-block;
+  vertical-align: -3px;
+}
+.birthday-groups {
+  gap: 16px;
+}
+.birthday-groups > div {
+  border-inline-start: 2px solid #795985;
+  padding-inline-start: 10px;
+}
+.birthday-groups ul {
+  margin: 0;
+  gap: 0;
+}
+.lithuanian-calendar {
+  margin-top: 4px;
+}
+.lithuanian-holidays > a {
+  display: inline-block;
+  margin-top: 10px;
+  color: #f8afcb;
+}
+@media (max-width: 490px) {
+  .crew-sections a {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+  }
+}

@@ -164,22 +164,27 @@ export function Birthdays({
           'These dates are shared with your crew. Choose the reminders you want in your device’s push settings.',
         )}
       </p>
-      <div className="birthday-actions">
-        {!own && (
-          <button className="button" type="button" disabled={busy} onClick={() => edit('self')}>
-            {t('Set my birthday')}
+      <details className="birthday-add">
+        <summary>
+          <Plus size={17} /> {t('Add a date')}
+        </summary>
+        <div className="birthday-actions">
+          {!own && (
+            <button className="button" type="button" disabled={busy} onClick={() => edit('self')}>
+              {t('Set my birthday')}
+            </button>
+          )}
+          <button className="button" type="button" disabled={busy} onClick={() => edit('contact')}>
+            <Plus size={17} /> {t('Add a loved one')}
           </button>
-        )}
-        <button className="button" type="button" disabled={busy} onClick={() => edit('contact')}>
-          <Plus size={17} /> {t('Add a loved one')}
-        </button>
-        <button className="button" type="button" disabled={busy} onClick={() => edit('anniversary')}>
-          {t('Add anniversary')}
-        </button>
-        <button className="button" type="button" disabled={busy} onClick={() => edit('holiday')}>
-          {t('Add custom holiday')}
-        </button>
-      </div>
+          <button className="button" type="button" disabled={busy} onClick={() => edit('anniversary')}>
+            {t('Add anniversary')}
+          </button>
+          <button className="button" type="button" disabled={busy} onClick={() => edit('holiday')}>
+            {t('Add custom holiday')}
+          </button>
+        </div>
+      </details>
       {editing && (
         <form
           key={formRecord?.id ?? String(editing)}

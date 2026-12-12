@@ -1,4 +1,11 @@
 export const russian: Readonly<Record<string, string>> = {
+  'Crew sections': 'Разделы команды',
+  Contacts: 'Контакты',
+  'Crew members': 'Участники',
+  'NPC contacts': 'NPC-контакты',
+  'Manage crew': 'Управление',
+  'Add a date': 'Добавить дату',
+
   'Getting started with Side Quest': 'Как начать играть',
   'Join your crew': 'Своя группировка',
   'Choose Create account, then create a crew or open an invitation link from someone in your crew. Set your display name and avatar under My profile.':

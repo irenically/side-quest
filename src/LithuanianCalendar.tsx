@@ -86,17 +86,19 @@ export function LithuanianCalendar({
       <p>
         <strong>{t('Next weekend')}</strong> · {format.format(saturday)} – {format.format(sunday)}
       </p>
-      <h4>{t('Public holidays')}</h4>
-      <ul>{upcoming.slice(0, 4).map(row)}</ul>
-      {upcoming.length > 4 && (
-        <details className="install-guide">
-          <summary>{t('See the rest of the next 12 months')}</summary>
-          <ul>{upcoming.slice(4).map(row)}</ul>
-        </details>
-      )}
-      <a href={labourCodeUrl} target="_blank" rel="noreferrer">
-        {t('Lithuanian Labour Code, Article 123')}
-      </a>
+      <details className="lithuanian-holidays">
+        <summary>{t('Public holidays')}</summary>
+        <ul>{upcoming.slice(0, 4).map(row)}</ul>
+        {upcoming.length > 4 && (
+          <details className="install-guide">
+            <summary>{t('See the rest of the next 12 months')}</summary>
+            <ul>{upcoming.slice(4).map(row)}</ul>
+          </details>
+        )}
+        <a href={labourCodeUrl} target="_blank" rel="noreferrer">
+          {t('Lithuanian Labour Code, Article 123')}
+        </a>
+      </details>
     </div>
   )
 }
