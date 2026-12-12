@@ -1,3 +1,4 @@
+import loginWordmark from './assets/login-wordmark.webp'
 import type { LithuanianHoliday } from './lithuanianCalendar'
 import type { Birthday, BirthdayEdit } from './birthdays'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -104,7 +105,13 @@ function AccountScreen({
       >
         <header>
           <h1>
-            SIDE <span>QUEST</span>
+            {cinematic ? (
+              <img className="login-wordmark" src={loginWordmark} alt="Side Quest" />
+            ) : (
+              <>
+                SIDE <span>QUEST</span>
+              </>
+            )}
           </h1>
           <select
             aria-label={t('Language')}
@@ -114,7 +121,7 @@ function AccountScreen({
             <option value="en">English</option>
             <option value="ru">Русский</option>
           </select>
-          {cinematic && <p>{t('Life is better in co-op.')}</p>}
+          {cinematic && <p>{t('The city has plans of its own.')}</p>}
         </header>
         {children}
       </section>
