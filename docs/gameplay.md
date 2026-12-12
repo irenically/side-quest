@@ -42,3 +42,15 @@ After contributing to a completed quest, each player can save, edit or delete on
 memory for it. Memories can have a note and a compressed photo. They follow the
 quest’s visibility. The Completed tab shows the 12 most recently updated memories.
 Open any completed quest to see its own memories.
+
+## Surprise quests
+
+Enable **Optional world events** in Settings to receive occasional private quests.
+An offer appears at a different daytime hour in each three-day window, lasts up
+to 24 hours, and is worth 45 XP. Twelve ideas rotate before repeating. The
+schedule uses the device time zone saved in settings, with the crew time zone
+as a fallback. Demo uses the developer clock and keeps each player's opt-in
+separate. Skipping or ignoring an offer has no XP or affinity cost. These quests
+use the in-app transmission queue and respect quiet hours. They never send push
+notifications. Supabase materializes live offers once per minute, including
+when the app is closed.

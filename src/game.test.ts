@@ -9,6 +9,7 @@ import {
   rapportScore,
   initialize,
   materialize,
+  offerSurprise,
   operate,
   organizeMission,
   status,
@@ -243,4 +244,29 @@ it('keeps the co-op surprise secret and credits its organizer independently of p
     ['jax', 150],
   ])
   expect(achievementCount({ ...both, player: 'nova' }, achievements[0])).toBe(1)
+})
+
+it('releases a single private surprise on the opt-in player’s clock, with no penalty for skipping', () => {
+  const game = initialize()
+  const start = new Date('2027-01-06T11:00Z')
+  const early = new Date(+start - 1)
+  expect(offerSurprise(game, start, 'UTC')).toBe(game)
+  const enabled = { ...game, surpriseOptIns: { nova: true } }
+  expect(offerSurprise(enabled, early, 'UTC')).toBe(enabled)
+  const released = offerSurprise(enabled, start, 'UTC')
+  const mission = released.missions.find((item) => item.surprise)!
+  expect(mission.title).toBe('Kindness in the Wild')
+  expect(visible(mission, 'jax')).toBe(false)
+  expect(mission.point).toBeUndefined()
+  expect(offerSurprise(released, new Date(+start + 3600000), 'UTC')).toBe(released)
+  const skipped = operate(released, mission.id, 'cancel', start)
+  expect(skipped.awards).toEqual([])
+  expect(skipped.rapportEvents).toEqual([])
+  expect(offerSurprise(skipped, start, 'UTC')).toBe(skipped)
+  const deadline = new Date(+start + 86400000)
+  expect(status(mission, deadline)).toBe('expired')
+  expect(offerSurprise(enabled, deadline, 'UTC')).toBe(enabled)
+  const completed = operate(released, mission.id, 'complete', start)
+  expect(completed.awards[0].xp).toBe(45)
+  expect(operate(completed, mission.id, 'complete', start)).toBe(completed)
 })

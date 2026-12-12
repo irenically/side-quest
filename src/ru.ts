@@ -1,4 +1,45 @@
 export const russian: Readonly<Record<string, string>> = {
+  'SURPRISE QUEST': 'ВНЕЗАПНЫЙ КВЕСТ',
+  'Surprise quest': 'Внезапный квест',
+  'Skip surprise quest': 'Пропустить квест',
+  'Surprise quest skipped': 'Квест пропущен',
+  'Take the Scenic Route': 'Маршрут в обход',
+  'On a walk or an errand, take a street you usually pass by.':
+    'На прогулке или по дороге по делам сверни на улицу, мимо которой обычно проходишь.',
+  'The Unplayed Track': 'Незнакомый трек',
+  'Pick a song from a genre you rarely listen to and give it one full play.':
+    'Выбери песню в жанре, который редко слушаешь, и дослушай её до конца.',
+  'Small Act of Mischief': 'Маленькая шалость',
+  'Leave your partner a playful note somewhere they’ll find it.':
+    'Оставь смешную записку там, где её найдёт партнёр.',
+  'Sidewalk Safari': 'Сафари на тротуаре',
+  'Spot three things of the same color on your next walk.':
+    'На следующей прогулке найди три вещи одного цвета.',
+  'Unexpected Encore': 'На бис',
+  'Send your partner a song that reminds you of a good moment together.':
+    'Отправь партнёру песню, которая напоминает о вашем хорошем моменте.',
+  'Kitchen Roulette': 'Кухонная рулетка',
+  'Pick an ingredient you already have and see what small snack you can make with it.':
+    'Выбери продукт, который уже есть дома, и придумай из него перекус.',
+  'Secret Compliment': 'Секретный комплимент',
+  'Tell your partner one specific thing you appreciated recently.':
+    'Расскажи партнёру, за какой недавний поступок ты особенно благодарна или благодарен.',
+  'Offline Interlude': 'Антракт без связи',
+  'Pick ten minutes for yourself. Put the phone away and do whatever feels good.':
+    'Выдели себе десять минут, отложи телефон и займись чем-нибудь приятным.',
+  'Postcard from Today': 'Открытка из сегодня',
+  'Notice a little detail that makes today feel different and write it down.':
+    'Заметь маленькую деталь, которая отличает сегодняшний день, и запиши её.',
+  'Two-Person Soundtrack': 'Саундтрек на двоих',
+  'Suggest a song each of you can add to a playlist for your next outing.':
+    'Предложи выбрать по песне для плейлиста на вашу следующую прогулку.',
+  'Lucky Shelf': 'Счастливая полка',
+  'Open a book you already have at any page and read the first full paragraph you find.':
+    'Открой любую книгу, которая есть дома, на случайной странице и прочитай первый целый абзац.',
+  'Kindness in the Wild': 'Доброе дело на районе',
+  'Do one small thing that would make your partner’s day easier.':
+    'Сделай одну мелочь, которая облегчит день партнёра.',
+
   You: 'Ты',
   'I’ll organize · +50 Relationship XP': 'Я организую · +50 XP отношений',
   'Keep this quest hidden until I reveal it': 'Держать квест в секрете, пока я его не открою',

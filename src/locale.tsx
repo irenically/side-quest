@@ -16,10 +16,7 @@ const russianMissions: Record<string, Pick<Mission, 'title' | 'description' | 'l
     description: 'Загляни в кафе и прихвати холодный кофе. Мой мозг официально ушёл с работы.',
     location: 'Маленькая Гавана',
   },
-  boss: {
-    title: 'Босс проголодался',
-    description: '«Я вижу дно своей миски. Это неприемлемо».',
-  },
+  boss: { title: 'Босс проголодался', description: '«Я вижу дно своей миски. Это неприемлемо».' },
   grass: {
     title: 'На свежий воздух',
     description: 'Прогуляйся, подыши свежим воздухом и посмотри, куда тебя заведут улицы района.',
@@ -45,6 +42,12 @@ const russianMissions: Record<string, Pick<Mission, 'title' | 'description' | 'l
 
 export function localizeMission(locale: Locale, mission: Mission): Mission {
   if (locale !== 'ru') return mission
+  if (mission.surprise)
+    return {
+      ...mission,
+      title: translate(locale, mission.title),
+      description: translate(locale, mission.description),
+    }
   const id = (mission.template ?? mission.id).replace(/-daily$/, '')
   return Object.hasOwn(russianMissions, id) ? { ...mission, ...russianMissions[id] } : mission
 }

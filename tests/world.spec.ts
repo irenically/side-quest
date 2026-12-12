@@ -229,3 +229,25 @@ test('organizes a surprise, reveals it and shares a photo memory after co-op com
   await expect(dialog.getByRole('img', { name: 'Quest memory photo' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Edit my memory' })).toHaveCount(0)
 })
+
+test('releases a private optional surprise that can be skipped without being offered again', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Player settings and switch player' }).click()
+  await page.getByLabel('Demo date and time').fill('2027-01-06T10:59')
+  const events = page.getByRole('checkbox', { name: 'Optional world events' })
+  await events.click()
+  await expect(events).toBeChecked()
+  await page.getByRole('button', { name: '+1 hour', exact: true }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  const transmission = page.locator('.transmission')
+  await expect(transmission.getByRole('heading', { name: 'Kindness in the Wild' })).toBeVisible()
+  await transmission.getByRole('button', { name: 'Skip surprise quest' }).click()
+  await expect(page.getByText('Surprise quest skipped', { exact: true })).toBeVisible()
+  await page.reload()
+  await page.getByRole('link', { name: 'Missions', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Kindness in the Wild/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Archived', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Kindness in the Wild/ })).toHaveCount(0)
+})

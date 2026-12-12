@@ -44,6 +44,7 @@ type MissionRow = {
   owner_id: string
   organizer_id: string | null
   organized_at: string | null
+  surprise_slot: number | null
   template_id: string | null
   occurrence_key: string | null
   mission_templates: {
@@ -280,6 +281,7 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
       owner: m.owner_id,
       organizer: m.organizer_id ?? undefined,
       organizedAt: m.organized_at ?? undefined,
+      surprise: m.surprise_slot != null,
       title: m.title,
       description: m.description,
       category: m.category,
@@ -310,17 +312,20 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
       notify: m.notify,
       petId: m.pet_id ?? undefined,
       contact: sent ? (m.owner_id === user ? assigned[0] : m.owner_id) : undefined,
-      kind: sent
-        ? 'request'
-        : assigned.length > 1
-          ? 'coop'
-          : m.category === 'pet'
-            ? 'pet'
-            : recurrence === 'daily'
-              ? 'daily'
-              : recurrence === 'weekly'
-                ? 'weekly'
-                : 'personal',
+      kind:
+        m.surprise_slot != null
+          ? 'event'
+          : sent
+            ? 'request'
+            : assigned.length > 1
+              ? 'coop'
+              : m.category === 'pet'
+                ? 'pet'
+                : recurrence === 'daily'
+                  ? 'daily'
+                  : recurrence === 'weekly'
+                    ? 'weekly'
+                    : 'personal',
       done: m.mission_completions.map((p) => p.player_id),
       objectives: m.mission_objectives
         .sort((a, b) => a.ordinal - b.ordinal)
@@ -463,7 +468,12 @@ export async function savePreferences(client: SupabaseClient, game: Game) {
       .from('user_preferences')
       .upsert({
         player_id: game.player,
-        settings: { settings: game.settings, tracking: game.tracking, dismissed: game.dismissed },
+        settings: {
+          settings: game.settings,
+          tracking: game.tracking,
+          dismissed: game.dismissed,
+          surpriseTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        },
       }),
   )
 }

@@ -805,4 +805,50 @@ await assert.rejects(scalar(organize, [bowling, 'organize']))
 console.log(
   'Organizing and memories verified: surprise and push privacy, separate idempotent XP, participant-only writes, author ownership and crew isolation.',
 )
+
+await p.exec('reset role')
+await p.exec(
+  readFileSync(new URL('../supabase/migrations/20261212150000_surprise_quests.sql', import.meta.url), 'utf8'),
+)
+const generateSurprises = 'select private.sq_generate_surprises($1)'
+const setSurprises = async (player, random, paused) =>
+  p.query(
+    'insert into public.user_preferences(player_id,settings) values($1,$2) on conflict(player_id) do update set settings=excluded.settings',
+    [player, { settings: { random, paused }, surpriseTimezone: 'UTC' }],
+  )
+await as(first)
+await setSurprises(first, true, false)
+await assert.rejects(scalar(generateSurprises, ['2027-02-01T12:00Z']))
+await as(second)
+await setSurprises(second, true, true)
+await p.exec('reset role')
+const surprises = 'select id from public.mission_instances where surprise_slot is not null'
+const slotTimes = ['2027-02-01T20:00Z', '2027-02-02T20:00Z', '2027-02-03T20:00Z']
+let generated = 0
+for (const time of slotTimes) {
+  const count = await scalar(generateSurprises, [time])
+  generated += count
+  assert.equal(await scalar(generateSurprises, [time]), 0)
+}
+assert.equal(generated, 1)
+const worldOffer = await scalar(surprises)
+await as(second)
+assert.equal((await p.query(surprises)).rows.length, 0)
+await assert.rejects(scalar(missionAction, [worldOffer, 'complete']))
+await as(third)
+assert.equal((await p.query(surprises)).rows.length, 0)
+await as(first)
+assert.equal(await scalar(surprises), worldOffer)
+await assert.rejects(
+  scalar('select public.sq_edit_mission($1,$2,false)', [worldOffer, { title: 'Tampered', xp: 500 }]),
+)
+await p.exec('reset role')
+assert.equal(await scalar('select notify from public.mission_instances where id=$1', [worldOffer]), false)
+assert.equal(
+  await scalar('select count(*) from public.mission_participants where mission_id=$1', [worldOffer]),
+  1,
+)
+console.log(
+  'Surprise quests verified: schedule deduplication, per-player opt-in, pause, private visibility and fixed rewards.',
+)
 await p.close()

@@ -48,6 +48,7 @@ export interface Mission {
   notify?: boolean
   contact?: string
   petId?: string
+  surprise?: boolean
   kind?: 'daily' | 'request' | 'coop' | 'pet' | 'personal' | 'event' | 'weekly'
 }
 export interface Favorite {
@@ -72,6 +73,7 @@ export type RapportEvent = RapportConsent & {
 }
 
 export interface Game {
+  surpriseOptIns?: Record<string, boolean>
   rapportEvents?: RapportEvent[]
   rapportConsent?: RapportConsent[]
   player: string
@@ -266,7 +268,7 @@ export function initialize(): Game {
       paused: false,
       quietFrom: '23:00',
       quietTo: '07:00',
-      random: true,
+      random: false,
       announcements: true,
     },
     dismissed: { nova: ['coffee'] },
@@ -293,6 +295,90 @@ export function addMission(game: Game, mission: Mission, now: Date): Game {
   const missions = mission.reset && !mission.release ? game.missions : [...game.missions, first]
   return materialize({ ...game, missions, templates: [...game.templates, template] }, now)
 }
+const surpriseIdeas = [
+  ['Take the Scenic Route', 'On a walk or an errand, take a street you usually pass by.', 'self'],
+  ['The Unplayed Track', 'Pick a song from a genre you rarely listen to and give it one full play.', 'self'],
+  ['Small Act of Mischief', 'Leave your partner a playful note somewhere they’ll find it.', 'relationship'],
+  ['Sidewalk Safari', 'Spot three things of the same color on your next walk.', 'self'],
+  [
+    'Unexpected Encore',
+    'Send your partner a song that reminds you of a good moment together.',
+    'relationship',
+  ],
+  [
+    'Kitchen Roulette',
+    'Pick an ingredient you already have and see what small snack you can make with it.',
+    'self',
+  ],
+  ['Secret Compliment', 'Tell your partner one specific thing you appreciated recently.', 'relationship'],
+  [
+    'Offline Interlude',
+    'Pick ten minutes for yourself. Put the phone away and do whatever feels good.',
+    'self',
+  ],
+  [
+    'Postcard from Today',
+    'Notice a little detail that makes today feel different and write it down.',
+    'self',
+  ],
+  [
+    'Two-Person Soundtrack',
+    'Suggest a song each of you can add to a playlist for your next outing.',
+    'relationship',
+  ],
+  [
+    'Lucky Shelf',
+    'Open a book you already have at any page and read the first full paragraph you find.',
+    'self',
+  ],
+  ['Kindness in the Wild', 'Do one small thing that would make your partner’s day easier.', 'relationship'],
+] as const
+
+const surpriseEpoch = Temporal.PlainDate.from('1970-01-01')
+
+export const surprisesEnabled = (game: Game) => game.surpriseOptIns?.[game.player] ?? game.settings.random
+
+export function offerSurprise(
+  game: Game,
+  now: Date,
+  zone = Intl.DateTimeFormat().resolvedOptions().timeZone,
+): Game {
+  if (!surprisesEnabled(game) || game.settings.paused) return game
+  const date = Temporal.Instant.from(now.toISOString()).toZonedDateTimeISO(zone).toPlainDate()
+  const slot = Math.floor(surpriseEpoch.until(date).days / 3)
+  const seed = Array.from(game.player).reduce((sum, letter, i) => sum + letter.charCodeAt(0) * (i + 1), 0)
+  const id = 'surprise:' + game.player + ':' + slot
+  if (game.missions.some((mission) => mission.id === id)) return game
+  const day = surpriseEpoch.add({ days: slot * 3 + ((seed + slot) % 2) })
+  const hour = 10 + ((seed + slot * 7) % 10)
+  const release = day.toZonedDateTime({ timeZone: zone, plainTime: { hour } }).toInstant()
+  const deadline = release.add({ hours: 24 })
+  if (+now < release.epochMilliseconds || +now >= deadline.epochMilliseconds) return game
+  const [title, description, category] = surpriseIdeas[(seed + slot) % surpriseIdeas.length]
+  return {
+    ...game,
+    missions: [
+      ...game.missions,
+      {
+        id,
+        title,
+        description,
+        category,
+        xp: 45,
+        owner: game.player,
+        assigned: [game.player],
+        state: 'available',
+        place: 'anywhere',
+        private: true,
+        kind: 'event',
+        surprise: true,
+        release: release.toString(),
+        deadline: deadline.toString(),
+      },
+    ],
+  }
+}
+
 export function materialize(game: Game, now: Date): Game {
   const out = [...game.missions]
   for (const t of game.templates) {
@@ -326,7 +412,7 @@ export function materialize(game: Game, now: Date): Game {
       out.push({ ...t, id, template: t.id, occurrence: day.toString(), release: launch.toString(), deadline })
     }
   }
-  return out.length === game.missions.length ? game : { ...game, missions: out }
+  return offerSurprise(out.length === game.missions.length ? game : { ...game, missions: out }, now)
 }
 export const rapportPoints = { completed: 8, declined: -4, missed: -6 }
 const sameDirection = (pair: RapportConsent, from: string, toward: string) =>

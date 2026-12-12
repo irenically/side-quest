@@ -47,6 +47,7 @@ import {
   operate,
   players as demoPlayers,
   status,
+  surprisesEnabled,
   total,
   visible,
   type Action,
@@ -133,19 +134,21 @@ function MissionCard({ m, now, onClick }: { m: Mission; now: Date; onClick: () =
       </span>
       <span className="mission-info">
         <span className="mission-type">
-          {state === 'incoming'
-            ? t('INCOMING SIDE QUEST')
-            : state === 'active'
-              ? t('IN PROGRESS')
-              : m.kind === 'pet'
-                ? t('PET TRANSMISSION')
-                : m.kind === 'daily'
-                  ? t('DAILY MISSION')
-                  : m.kind === 'coop'
-                    ? t('CO-OP MISSION')
-                    : state === 'upcoming'
-                      ? t('UPCOMING MISSION')
-                      : t(categories[m.category].label)}
+          {m.surprise
+            ? t('SURPRISE QUEST')
+            : state === 'incoming'
+              ? t('INCOMING SIDE QUEST')
+              : state === 'active'
+                ? t('IN PROGRESS')
+                : m.kind === 'pet'
+                  ? t('PET TRANSMISSION')
+                  : m.kind === 'daily'
+                    ? t('DAILY MISSION')
+                    : m.kind === 'coop'
+                      ? t('CO-OP MISSION')
+                      : state === 'upcoming'
+                        ? t('UPCOMING MISSION')
+                        : t(categories[m.category].label)}
         </span>
         <strong>{m.title}</strong>
         <small>
@@ -379,19 +382,22 @@ export function App(
     .filter(
       (m) =>
         visible(m, player.id) &&
+        (!m.surprise ||
+          m.done?.length ||
+          (surprisesEnabled(game) && !game.settings.paused && !terminal.includes(status(m, now)))) &&
         (!m.after ||
           game.missions.some(
             (p) => p.id === m.after && p.done?.length && ['completed', 'archived'].includes(p.state),
           )),
     )
-    .map((m) => (live ? m : localizeMission(locale, m)))
+    .map((m) => (live && !m.surprise ? m : localizeMission(locale, m)))
   const stateOf = (m: Mission) => status(m, now)
   const canSeeFeed = (m: Mission) =>
     m.assigned.includes(player.id) && (!game.settings.paused || m.category === 'pet')
   const available = missions.filter(
     (m) =>
       canSeeFeed(m) &&
-      (m.kind !== 'event' || game.settings.random) &&
+      (m.kind !== 'event' || surprisesEnabled(game)) &&
       ['available', 'incoming', 'active'].includes(stateOf(m)),
   )
   const upcoming = missions.filter((m) => canSeeFeed(m) && stateOf(m) === 'upcoming')
@@ -411,6 +417,7 @@ export function App(
   const canEdit =
     !!live &&
     !!mission &&
+    !mission.surprise &&
     mission.owner === player.id &&
     (mission.template
       ? !mission.repeatStopped
@@ -446,7 +453,10 @@ export function App(
     }
     if (!canNotify(game, localTime) || panel || quickInvite || selected || celebrate || announcement) return
     const next = available.find(
-      (m) => m.notify && stateOf(m) !== 'active' && !(game.dismissed[player.id] || []).includes(m.id),
+      (m) =>
+        (m.notify || m.surprise) &&
+        stateOf(m) !== 'active' &&
+        !(game.dismissed[player.id] || []).includes(m.id),
     )
     if (next) {
       setAnnouncement(next.id)
@@ -520,7 +530,7 @@ export function App(
           ? t('Request declined')
           : act === 'archive'
             ? t('Mission archived')
-            : t('Mission cancelled'),
+            : t(m.surprise ? 'Surprise quest skipped' : 'Mission cancelled'),
       )
     }
   }
@@ -658,7 +668,11 @@ export function App(
       return materialize({ ...g, clock }, new Date(clock))
     })
   const pref = <K extends keyof Game['settings']>(key: K, value: Game['settings'][K]) =>
-    update((g) => ({ ...g, settings: { ...g.settings, [key]: value } }))
+    update((g) =>
+      !live && key === 'random'
+        ? { ...g, surpriseOptIns: { ...g.surpriseOptIns, [g.player]: !!value } }
+        : { ...g, settings: { ...g.settings, [key]: value } },
+    )
   const switchPlayer = () => {
     if (!other) return
     setSelected(undefined)
@@ -752,7 +766,7 @@ export function App(
               missions={missions.filter(
                 (m) =>
                   (!game.settings.paused || m.category === 'pet') &&
-                  (m.kind !== 'event' || game.settings.random),
+                  (m.kind !== 'event' || surprisesEnabled(game)),
               )}
               now={now}
               camera={camera}
@@ -1304,9 +1318,11 @@ export function App(
                   <CategoryIcon category={mission.category} size={23} />
                 </span>
                 <div className="eyebrow">
-                  {stateOf(mission) === 'incoming'
-                    ? t('INCOMING TRANSMISSION')
-                    : t(categories[mission.category].label)}{' '}
+                  {mission.surprise
+                    ? t('SURPRISE QUEST')
+                    : stateOf(mission) === 'incoming'
+                      ? t('INCOMING TRANSMISSION')
+                      : t(categories[mission.category].label)}{' '}
                   / {t(stateOf(mission))}
                 </div>
                 <h2>{mission.title}</h2>
@@ -1362,7 +1378,7 @@ export function App(
                     {dateLabel(mission.preferred, locale)}
                   </p>
                 )}
-                {mission.deadline && (
+                {mission.deadline && !mission.surprise && (
                   <p className="date">
                     <Clock3 size={14} />
                     {' ' + t('Closes') + ' '}
@@ -1492,7 +1508,7 @@ export function App(
                   )}
                   {mission.owner === player.id && !terminal.includes(stateOf(mission)) && (
                     <button className="button" onClick={() => action(mission, 'cancel')}>
-                      {t('Cancel mission')}
+                      {t(mission.surprise ? 'Skip surprise quest' : 'Cancel mission')}
                     </button>
                   )}
                   {canEdit && (
@@ -1721,7 +1737,7 @@ export function App(
                     <label key={k}>
                       <input
                         type="checkbox"
-                        checked={game.settings[k] ?? true}
+                        checked={k === 'random' ? surprisesEnabled(game) : (game.settings[k] ?? true)}
                         onChange={(e) => pref(k, e.target.checked)}
                       />
                       {k === 'paused'
@@ -1817,7 +1833,7 @@ export function App(
               <X size={17} />
             </button>
             {avatarFor(waiting.contact || waiting.owner)}
-            <div className="eyebrow">{t('INCOMING TRANSMISSION')}</div>
+            <div className="eyebrow">{t(waiting.surprise ? 'SURPRISE QUEST' : 'INCOMING TRANSMISSION')}</div>
             <h3>{waiting.title}</h3>
             <p>{waiting.description}</p>
             {stateOf(waiting) === 'incoming' && requestHasRapportPenalties(game, waiting) && (
@@ -1830,6 +1846,17 @@ export function App(
               </p>
             )}
             <div className="dialog-actions">
+              {waiting.surprise && (
+                <button
+                  className="button"
+                  onClick={() => {
+                    dismiss(waiting.id)
+                    void action(waiting, 'cancel')
+                  }}
+                >
+                  {t('Skip surprise quest')}
+                </button>
+              )}
               {stateOf(waiting) === 'incoming' && (
                 <button
                   className="button primary"
