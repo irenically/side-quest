@@ -721,4 +721,88 @@ await assert.rejects(p.exec('delete from public.sq_rapport_events'))
 console.log(
   'Game affinity verified: pair consent, reserved deadlines, cancellation, opt-out, private quests, no XP deductions, and outsider isolation.',
 )
+
+await p.exec('reset role')
+for (const migration of ['20261212130000_organizing.sql', '20261212140000_memories.sql']) {
+  await p.exec(readFileSync(new URL('../supabase/migrations/' + migration, import.meta.url), 'utf8'))
+}
+await as(first)
+const bowling = await scalar(
+  "select public.sq_create_organized($1,'Bowling','Private until disclosed','crew',75,array[$2::uuid,$3::uuid],'anywhere',null,null,null,null,null,null,'{}',false,true,true,false,null)",
+  [household, first, second],
+)
+const organize = 'select public.sq_organizer_action($1,$2)'
+const stash = 'insert into public.sq_mission_memories(mission_id,note,photo) values($1,$2,$3)'
+const xpFor = 'select count(*) from public.xp_transactions where mission_id=$1 and award_kind=$2'
+await scalar(organize, [bowling, 'organize'])
+await scalar(organize, [bowling, 'organize'])
+assert.equal(await scalar(xpFor, [bowling, 'organization']), 1)
+await assert.rejects(scalar(missionAction, [bowling, 'complete']))
+await assert.rejects(p.query(stash, [bowling, 'Too early', null]))
+await as(second)
+assert.equal(await scalar('select count(*) from public.mission_instances where id=$1', [bowling]), 0)
+assert.equal(
+  await scalar('select count(*) from public.mission_participants where mission_id=$1', [bowling]),
+  0,
+)
+await assert.rejects(scalar(organize, [bowling, 'reveal']))
+await assert.rejects(scalar(missionAction, [bowling, 'complete']))
+await p.exec('reset role')
+await scalar('select private.enqueue_releases()')
+assert.equal(
+  await scalar('select count(*) from public.notifications where mission_id=$1 and player_id=$2', [
+    bowling,
+    second,
+  ]),
+  0,
+)
+await as(first)
+await scalar(organize, [bowling, 'reveal'])
+await p.exec('reset role')
+await scalar('select private.enqueue_releases()')
+assert.equal(
+  await scalar('select count(*) from public.notifications where mission_id=$1 and player_id=$2', [
+    bowling,
+    second,
+  ]),
+  1,
+)
+await as(first)
+assert.equal(await scalar(missionAction, [bowling, 'complete']), 'active')
+await as(second)
+assert.equal(await scalar(missionAction, [bowling, 'complete']), 'completed')
+assert.equal(await scalar(xpFor, [bowling, 'completion']), 1)
+assert.equal(await scalar(xpFor, [bowling, 'organization']), 0)
+await p.query(stash, [bowling, 'First strike!', null])
+await assert.rejects(p.query(stash, [bowling, 'Duplicate', null]))
+await as(first)
+assert.equal(
+  await scalar('select note from public.sq_mission_memories where mission_id=$1', [bowling]),
+  'First strike!',
+)
+const partnerEdit = await p.query(
+  "update public.sq_mission_memories set note='Tampered' where mission_id=$1 returning note",
+  [bowling],
+)
+assert.equal(partnerEdit.rows.length, 0)
+await p.query(stash, [bowling, 'Good evening', 'data:image/jpeg;base64,AAAA'])
+await assert.rejects(p.query(stash, [privateWork, 'Bad photo', 'data:text/html;base64,AAAA']))
+await p.query(stash, [privateWork, 'Personal memory', null])
+assert.equal(await scalar(xpFor, [bowling, 'completion']), 1)
+assert.equal(await scalar(xpFor, [bowling, 'organization']), 1)
+await as(second)
+assert.equal(
+  await scalar('select count(*) from public.sq_mission_memories where mission_id=$1', [privateWork]),
+  0,
+)
+await as(third)
+assert.equal(
+  await scalar('select count(*) from public.sq_mission_memories where mission_id=$1', [bowling]),
+  0,
+)
+await assert.rejects(p.query(stash, [bowling, 'Outsider', null]))
+await assert.rejects(scalar(organize, [bowling, 'organize']))
+console.log(
+  'Organizing and memories verified: surprise and push privacy, separate idempotent XP, participant-only writes, author ownership and crew isolation.',
+)
 await p.close()

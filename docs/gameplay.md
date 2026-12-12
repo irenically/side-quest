@@ -25,3 +25,20 @@ schedules a 6-point decrease at that deadline. Completing or cancelling before t
 deadline clears it, as does either player opting out before it takes effect. No
 penalty applies to ignoring an unaccepted request or missing a suggested time.
 Rating events start with the feature rollout.
+
+## Organizing, affinity history, and memories
+
+Choose **I’ll organize** for a one-time co-op quest. Marking it organized grants the
+organizer 50 Relationship XP once. Completing the activity still grants the configured
+participation XP after everyone contributes. Choosing **Keep this quest hidden until I
+reveal it** keeps the quest title, location and notifications private until you reveal
+it. Hidden locations are never added to shared favorites.
+
+Each direction in **Game affinity** has a history with the reason and original point
+change. A pending deadline appears only after it passes. Older entries may no longer
+have a visible quest title.
+
+After contributing to a completed quest, each player can save, edit or delete one
+memory for it. Memories can have a note and a compressed photo. They follow the
+quest’s visibility. The Completed tab shows the 12 most recently updated memories.
+Open any completed quest to see its own memories.

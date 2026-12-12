@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { allowsRapportPenalty, rapportScore, type Game } from './game'
-import { useLocale } from './locale'
+import { allowsRapportPenalty, rapportPoints, rapportScore, type Game } from './game'
+import { localizeMission, useLocale } from './locale'
 
 export function RapportPanel({
   game,
@@ -13,10 +13,16 @@ export function RapportPanel({
   contacts: { id: string; name: string }[]
   onConsent: (id: string, enabled: boolean) => Promise<void>
 }) {
-  const { t } = useLocale()
+  const { locale, t } = useLocale()
   const [pending, setPending] = useState<string>()
   const [failed, setFailed] = useState<string>()
   if (!contacts.length) return null
+  const titles = new Map(
+    game.missions
+      .filter((mission) => !mission.private)
+      .map((mission) => [mission.id, localizeMission(locale, mission).title]),
+  )
+  const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
 
   async function save(id: string, enabled: boolean) {
     setPending(id)
@@ -41,18 +47,53 @@ export function RapportPanel({
           const yours = allowsRapportPenalty(game, game.player, id)
           const theirs = allowsRapportPenalty(game, id, game.player)
           const scores = [
-            { label: t('You') + ' → ' + name, value: rapportScore(game, game.player, id, now) },
-            { label: name + ' → ' + t('You'), value: rapportScore(game, id, game.player, now) },
+            { label: t('You') + ' → ' + name, from: game.player, toward: id },
+            { label: name + ' → ' + t('You'), from: id, toward: game.player },
           ]
           return (
             <article key={id} className="reputation-bar rapport-card">
-              {scores.map(({ label, value }) => (
-                <div key={label}>
-                  <strong>{label}</strong>
-                  <meter aria-label={label} min={0} max={100} value={value} />
-                  <small>{value} / 100</small>
-                </div>
-              ))}
+              {scores.map(({ label, from, toward }) => {
+                const value = rapportScore(game, from, toward, now)
+                const events = (game.rapportEvents ?? [])
+                  .filter(
+                    (event) => event.from === from && event.toward === toward && Date.parse(event.at) <= +now,
+                  )
+                  .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+                return (
+                  <div key={label}>
+                    <strong>{label}</strong>
+                    <meter aria-label={label} min={0} max={100} value={value} />
+                    <small>{value} / 100</small>
+                    <details className="rapport-history">
+                      <summary>{t('View affinity history')}</summary>
+                      {events.length ? (
+                        <ol>
+                          {events.map((event) => (
+                            <li key={event.mission + ':' + event.kind}>
+                              <strong>
+                                {rapportPoints[event.kind] > 0 ? '+' : ''}
+                                {rapportPoints[event.kind]}
+                              </strong>
+                              {' · '}
+                              {t(
+                                event.kind === 'completed'
+                                  ? 'Quest completed'
+                                  : event.kind === 'declined'
+                                    ? 'Request declined'
+                                    : 'Deadline missed',
+                              )}
+                              {titles.has(event.mission) && ' · ' + titles.get(event.mission)}
+                              <time dateTime={event.at}>{dates.format(new Date(event.at))}</time>
+                            </li>
+                          ))}
+                        </ol>
+                      ) : (
+                        <p>{t('No affinity changes yet.')}</p>
+                      )}
+                    </details>
+                  </div>
+                )
+              })}
               <label className="objective">
                 <input
                   type="checkbox"

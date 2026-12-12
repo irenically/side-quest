@@ -37,13 +37,16 @@ const schema = z
     timezone: z.string().optional(),
     endTime: z.string().optional(),
     private: z.boolean().optional(),
+    organize: z.boolean().optional(),
+    surprise: z.boolean().optional(),
     shared: z.boolean().optional(),
     notify: z.boolean().optional(),
     objectives: z.string().optional(),
     sequential: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
-    if (data.place === 'map' && data.saveLocation && !data.location)
+    const hidden = data.assignee === 'crew' && !data.recurrence && data.organize && data.surprise
+    if (data.place === 'map' && data.saveLocation && !data.location && !hidden)
       ctx.addIssue({ code: 'custom', path: ['location'], message: 'Name the location to save it.' })
     if (data.place === 'map' && !data.point)
       ctx.addIssue({ code: 'custom', path: ['point'], message: 'Pick a location on the world map.' })
@@ -105,6 +108,7 @@ export function MissionForm({
     },
   })
   const values = useWatch({ control })
+  const canOrganize = !!partner && values.assignee === 'crew' && !values.recurrence
   const liveRepeat = live && !!values.recurrence
   const presetButton = (preset: (typeof missionPresets)[number]) => {
     const Icon = presetIcons[preset.category]
@@ -170,6 +174,20 @@ export function MissionForm({
             {partner && <option value="crew">{t(live ? 'Whole crew' : 'Both players')}</option>}
           </select>
         </label>
+        {canOrganize && (
+          <div className="organizer-options">
+            <label className="objective">
+              <input type="checkbox" {...register('organize')} />
+              {t('I’ll organize · +50 Relationship XP')}
+            </label>
+            {values.organize && (
+              <label className="objective">
+                <input type="checkbox" {...register('surprise')} />
+                {t('Keep this quest hidden until I reveal it')}
+              </label>
+            )}
+          </div>
+        )}
         {values.assignee === 'partner' && crewMembers && crewMembers.length > 1 && (
           <label>
             {t('Player')}
@@ -268,12 +286,15 @@ export function MissionForm({
                 {(errors.point?.message && t(errors.point.message)) ||
                   (values.point ? t('Location pinned') : '')}
               </small>
-              {!values.favoriteId && values.point && (!live || !values.private) && (
-                <label className="objective">
-                  <input type="checkbox" {...register('saveLocation')} />
-                  {' ' + t('Save as a favorite location')}
-                </label>
-              )}
+              {!values.favoriteId &&
+                values.point &&
+                (!live || !values.private) &&
+                !(canOrganize && values.organize && values.surprise) && (
+                  <label className="objective">
+                    <input type="checkbox" {...register('saveLocation')} />
+                    {' ' + t('Save as a favorite location')}
+                  </label>
+                )}
             </>
           )}
           <div className="form-row">
@@ -380,7 +401,7 @@ export function MissionForm({
                 {' ' + t('Private mission')}
               </label>
             )}
-            {values.assignee === 'crew' && (
+            {values.assignee === 'crew' && !(canOrganize && values.organize) && (
               <label>
                 <input type="checkbox" {...register('shared')} />
                 {' ' + t('One player can complete this for the crew')}

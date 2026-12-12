@@ -22,6 +22,8 @@ import {
   leaveLiveCrew,
   editLiveMission,
   liveMissionAction,
+  liveOrganizerAction,
+  liveMemoryAccess,
   liveObjective,
   stopLiveRepeat,
   loadCrew,
@@ -38,9 +40,10 @@ import {
   type Player,
   type ProfileEdit,
 } from './liveWorld'
-import type { Action, Game, Mission } from './game'
+import type { MemoryAccess } from './memories'
+import type { Action, Game, Mission, OrganizerAction } from './game'
 
-export type LiveAccess = {
+export type LiveAccess = MemoryAccess & {
   game: Game
   setRapportConsent: (partner: string, enabled: boolean) => Promise<void>
   players: Player[]
@@ -57,6 +60,7 @@ export type LiveAccess = {
   leaveCrew: () => Promise<void>
   editMission: (id: string, changes: MissionChanges, series: boolean) => Promise<string>
   stopRepeat: (series: string) => Promise<void>
+  organizerAction: (id: string, action: OrganizerAction) => Promise<Game>
   missionAction: (id: string, action: Action) => Promise<Game>
   createMission: (mission: Mission, saveLocation: boolean) => Promise<void>
   objective: (id: string, index: number, checked: boolean) => Promise<void>
@@ -469,6 +473,7 @@ function GameSession({
     )
   const world: LiveAccess = {
     ...query.data,
+    ...liveMemoryAccess(client, user),
     crew,
     refresh,
     update(fn) {
@@ -504,6 +509,10 @@ function GameSession({
     async stopRepeat(series) {
       await stopLiveRepeat(client, series)
       refresh()
+    },
+    async organizerAction(id, action) {
+      await liveOrganizerAction(client, id, action)
+      return reload()
     },
     async missionAction(id, action) {
       await liveMissionAction(client, id, action)

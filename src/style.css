@@ -2078,3 +2078,61 @@ input[type='checkbox'] {
 .rapport-card meter::-webkit-meter-optimum-value {
   background: var(--accent);
 }
+
+.organizer-options {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-inline-start: 2px solid #ff78ad;
+}
+.organizer-options p {
+  margin: 0;
+}
+
+.rapport-history summary {
+  cursor: pointer;
+  margin-top: 6px;
+}
+.rapport-history ol {
+  padding-inline-start: 20px;
+}
+.rapport-history li + li {
+  margin-top: 8px;
+}
+.rapport-history time {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.mission-memories {
+  display: grid;
+  gap: 10px;
+  margin-block: 18px;
+  padding-block: 12px;
+  border-block-start: 1px solid #45354d;
+}
+.mission-memories h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 1.1rem;
+}
+.mission-memories p,
+.memory-entry p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.memory-entry {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  background: #221c2c;
+  border-radius: 6px;
+}
+.mission-memories img {
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: 6px;
+  object-fit: contain;
+}

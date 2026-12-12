@@ -33,6 +33,10 @@ import {
   addMission,
   achievementProgress,
   canNotify,
+  canOrganize,
+  organizeMission,
+  organizationXP,
+  type OrganizerAction,
   changeRapportConsent,
   requestHasRapportPenalties,
   categories,
@@ -59,6 +63,8 @@ import { invitationLink } from './invitations'
 import { PushSettings } from './PushSettings'
 import { ProfileEditor } from './ProfileEditor'
 import { Birthdays } from './Birthdays'
+import { MissionMemories } from './MissionMemories'
+import { canWriteMemory, demoMemoryAccess } from './memories'
 import { RapportPanel } from './RapportPanel'
 import { AchievementGallery } from './AchievementGallery'
 import { AccountSettings } from './AccountSettings'
@@ -392,6 +398,13 @@ export function App(
   const incoming = available.filter((m) => stateOf(m) === 'incoming')
   const tracked = available.find((m) => m.id === game.tracking[player.id])
   const mission = missions.find((m) => m.id === selected)
+  const memoryProps = {
+    access: live ?? demoMemoryAccess(game),
+    scope: live?.crew.id ?? 'demo',
+    actor: player.id,
+    titles: new Map(missions.map((item) => [item.id, item.title])),
+    names: new Map(players.map((contact) => [contact.id, displayName(contact.name)])),
+  }
   const editSeed = mission?.repeatSeed
     ? (missions.find((m) => m.id === mission.repeatSeed) ?? mission)
     : mission
@@ -511,12 +524,29 @@ export function App(
       )
     }
   }
+  const organizerAction = async (mission: Mission, act: OrganizerAction) => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const next = live
+        ? await live.organizerAction(mission.id, act)
+        : update((current) => organizeMission(current, mission.id, act))
+      if (act === 'organize' && next.missions.find((item) => item.id === mission.id)?.organizedAt)
+        setToast(t('Organization recorded · +{xp} XP', { xp: organizationXP }))
+      if (act === 'reveal') setToast(t('Surprise revealed to the crew'))
+    } catch {
+      setToast(t('Could not update mission.'))
+    } finally {
+      setBusy(false)
+    }
+  }
   const create = async (data: Draft, quick = false) => {
     if (busy) return
     const recipient = players.find((p) => p.id === data.recipient && p.id !== player.id) ?? other
     const request = data.assignee === 'partner' && !!recipient
     const scheduled = (s?: string) => (s ? new Date(s).toISOString() : undefined)
     const id = crypto.randomUUID()
+    const organizing = data.assignee === 'crew' && players.length > 1 && !!data.organize && !data.recurrence
     const m: Mission = {
       id,
       title: data.title.trim(),
@@ -538,8 +568,9 @@ export function App(
       timezone: data.timezone || undefined,
       weekdays: data.weekdays,
       endTime: data.endTime || undefined,
-      private: data.private && data.assignee === 'me',
-      rule: data.assignee === 'crew' ? (data.shared ? 'shared' : 'all') : undefined,
+      organizer: organizing ? player.id : undefined,
+      private: organizing ? !!data.surprise : data.private && data.assignee === 'me',
+      rule: data.assignee === 'crew' ? (data.shared && !organizing ? 'shared' : 'all') : undefined,
       objectives: data.objectives
         ?.split('\n')
         .map((title) => title.trim())
@@ -572,7 +603,7 @@ export function App(
     } else
       update((g) => {
         const favorite =
-          data.saveLocation && m.point && m.location
+          data.saveLocation && !m.private && m.point && m.location
             ? { id: crypto.randomUUID(), name: m.location, point: m.point }
             : undefined
         return addMission(favorite ? { ...g, favorites: [...(g.favorites || []), favorite] } : g, m, now)
@@ -922,6 +953,7 @@ export function App(
                 ))}
               </div>
               {!journal.length && <p className="empty">{t('Nothing on this frequency right now.')}</p>}
+              {tab === 'Completed' && <MissionMemories {...memoryProps} />}
             </>
           )}
           {url.pathname === '/new' && (
@@ -1168,7 +1200,13 @@ export function App(
                             <strong>
                               {missions.find((m) => m.id === award.mission)?.title || t('Mission')}
                             </strong>
-                            <small>{t(categories[award.category].label)}</small>
+                            <small>
+                              {t(
+                                award.kind === 'organization'
+                                  ? 'Organization XP'
+                                  : categories[award.category].label,
+                              )}
+                            </small>
                           </span>
                           <b>
                             +{award.xp}
@@ -1361,6 +1399,38 @@ export function App(
                     {o.title}
                   </label>
                 ))}
+                {mission.organizer && (
+                  <div className="organizer-options">
+                    <p>
+                      {t(mission.organizedAt ? 'Organized by {name}' : 'Organizer · {name}', {
+                        name: displayName(
+                          players.find((contact) => contact.id === mission.organizer)?.name ?? '',
+                        ),
+                      })}
+                    </p>
+                    {mission.private && <p>{t('Surprise visible only to you')}</p>}
+                    {canOrganize(mission, player.id, now) && (
+                      <button
+                        className="button"
+                        disabled={busy}
+                        onClick={() => void organizerAction(mission, 'organize')}
+                      >
+                        {t('Mark as organized')}
+                      </button>
+                    )}
+                    {mission.private &&
+                      mission.organizer === player.id &&
+                      ['available', 'upcoming'].includes(stateOf(mission)) && (
+                        <button
+                          className="button"
+                          disabled={busy}
+                          onClick={() => void organizerAction(mission, 'reveal')}
+                        >
+                          {t('Reveal to crew')}
+                        </button>
+                      )}
+                  </div>
+                )}
                 {mission.rule === 'all' && (
                   <p className="date">
                     <Users size={15} /> {mission.done?.length || 0}
@@ -1368,6 +1438,14 @@ export function App(
                     {mission.assigned.length}
                     {' ' + t('crew contributions')}
                   </p>
+                )}
+                {['completed', 'archived'].includes(mission.state) && !!mission.done?.length && (
+                  <MissionMemories
+                    key={mission.id}
+                    {...memoryProps}
+                    mission={mission.id}
+                    canWrite={canWriteMemory(game, mission)}
+                  />
                 )}
                 <div className="dialog-actions">
                   {mission.assigned.includes(player.id) && stateOf(mission) === 'incoming' && (
@@ -1381,6 +1459,7 @@ export function App(
                     </>
                   )}
                   {mission.assigned.includes(player.id) &&
+                    !(mission.private && mission.organizer) &&
                     ['available', 'active'].includes(stateOf(mission)) &&
                     !mission.done?.includes(player.id) && (
                       <>

@@ -21,6 +21,8 @@ export interface Mission {
   place: Place
   point?: [number, number]
   location?: string
+  organizer?: string
+  organizedAt?: string
   owner: string
   assigned: string[]
   state: Status
@@ -59,6 +61,7 @@ export interface Award {
   xp: number
   category: Category
   mission: string
+  kind?: 'organization'
   contact?: string
 }
 export type RapportConsent = { from: string; toward: string }
@@ -325,7 +328,7 @@ export function materialize(game: Game, now: Date): Game {
   }
   return out.length === game.missions.length ? game : { ...game, missions: out }
 }
-const rapportPoints = { completed: 8, declined: -4, missed: -6 }
+export const rapportPoints = { completed: 8, declined: -4, missed: -6 }
 const sameDirection = (pair: RapportConsent, from: string, toward: string) =>
   pair.from === from && pair.toward === toward
 
@@ -412,6 +415,49 @@ function applyRapport(game: Game, mission: Mission, next: Mission, now: Date) {
   return [...kept, ...positive]
 }
 
+export const organizationXP = 50
+export type OrganizerAction = 'organize' | 'reveal'
+
+export function canOrganize(mission: Mission, actor: string, now: Date) {
+  return (
+    mission.organizer === actor &&
+    !mission.organizedAt &&
+    ['upcoming', 'available', 'active', 'completed'].includes(status(mission, now))
+  )
+}
+
+export function organizeMission(game: Game, id: string, action: OrganizerAction, now = nowFor(game)): Game {
+  const mission = game.missions.find((item) => item.id === id)
+  if (!mission || mission.organizer !== game.player) return game
+  const state = status(mission, now)
+  if (
+    action === 'organize'
+      ? !canOrganize(mission, game.player, now)
+      : !mission.private || !['available', 'upcoming'].includes(state)
+  )
+    return game
+  const next =
+    action === 'organize' ? { ...mission, organizedAt: now.toISOString() } : { ...mission, private: false }
+  return {
+    ...game,
+    missions: game.missions.map((item) => (item.id === id ? next : item)),
+    awards:
+      action === 'reveal'
+        ? game.awards
+        : [
+            ...game.awards,
+            {
+              id: id + ':' + game.player + ':organization',
+              player: game.player,
+              xp: organizationXP,
+              category: 'relationship',
+              mission: id,
+              kind: 'organization',
+            },
+          ],
+  }
+}
+
 export type Action = 'accept' | 'decline' | 'complete' | 'cancel' | 'archive' | 'track'
 export function operate(game: Game, id: string, action: Action, now = nowFor(game)): Game {
   const m = game.missions.find((x) => x.id === id)
@@ -435,6 +481,7 @@ export function operate(game: Game, id: string, action: Action, now = nowFor(gam
     next = { ...m, state: 'archived' }
   else if (
     action === 'complete' &&
+    !(m.private && m.organizer) &&
     assigned &&
     ['available', 'active'].includes(current) &&
     !m.done?.includes(player) &&
@@ -788,9 +835,11 @@ export function achievementProgress(game: Game) {
     .filter((award) => award.player === game.player)
     .map((award) => ({ award, mission: missions.get(award.mission) }))
   return achievements.map((achievement) => {
-    const entries = achievement.match
-      ? progress.filter(({ award, mission }) => achievement.match!(award, mission))
-      : progress
+    const entries = progress.filter(
+      ({ award, mission }) =>
+        (award.kind !== 'organization' || achievement.measure === 'xp') &&
+        (!achievement.match || achievement.match(award, mission)),
+    )
     let count = achievement.starter ? 1 : entries.length
     if (achievement.measure === 'xp') count = entries.reduce((sum, { award }) => sum + award.xp, 0)
     if (achievement.measure === 'categories') count = new Set(entries.map(({ award }) => award.category)).size

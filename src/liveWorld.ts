@@ -1,8 +1,9 @@
+import type { Memory, MemoryAccess } from './memories'
 import { vilniusCalendarDay, type LithuanianHoliday } from './lithuanianCalendar'
 import type { Birthday, BirthdayEdit } from './birthdays'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { MissionChanges } from './MissionEditor'
-import type { Action, Award, Favorite, Game, Mission, RapportEvent } from './game'
+import type { Action, Award, Favorite, Game, Mission, OrganizerAction, RapportEvent } from './game'
 
 export interface Player {
   id: string
@@ -41,6 +42,8 @@ type ProfileRow = { id: string; nickname: string; display_name: string | null; a
 type MissionRow = {
   id: string
   owner_id: string
+  organizer_id: string | null
+  organized_at: string | null
   template_id: string | null
   occurrence_key: string | null
   mission_templates: {
@@ -212,9 +215,17 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
         .returns<MissionRow[]>(),
       client
         .from('xp_transactions')
-        .select('mission_id,player_id,amount,category')
+        .select('mission_id,player_id,amount,category,award_kind')
         .eq('player_id', user)
-        .returns<{ mission_id: string; player_id: string; amount: number; category: Award['category'] }[]>(),
+        .returns<
+          {
+            mission_id: string
+            player_id: string
+            amount: number
+            category: Award['category']
+            award_kind: 'completion' | 'organization'
+          }[]
+        >(),
       client.from('saved_locations').select('id,name,latitude,longitude,home_base').eq('crew_id', crew),
       client.from('user_preferences').select('settings').eq('player_id', user).maybeSingle(),
       client
@@ -267,6 +278,8 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
     return {
       id: m.id,
       owner: m.owner_id,
+      organizer: m.organizer_id ?? undefined,
+      organizedAt: m.organized_at ?? undefined,
       title: m.title,
       description: m.description,
       category: m.category,
@@ -324,7 +337,8 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
     missions,
     templates: [],
     awards: data(xp).map((a) => ({
-      id: a.mission_id + ':' + a.player_id,
+      id: a.mission_id + ':' + a.player_id + (a.award_kind === 'organization' ? ':organization' : ''),
+      kind: a.award_kind === 'organization' ? 'organization' : undefined,
       mission: a.mission_id,
       player: a.player_id,
       xp: a.amount,
@@ -374,7 +388,7 @@ export async function createLiveMission(
   m: Mission,
   saveLocation: boolean,
 ) {
-  const args = {
+  const common = {
     crew,
     label: m.title,
     details: m.description,
@@ -382,8 +396,6 @@ export async function createLiveMission(
     reward: m.xp,
     recipients: m.assigned,
     scope: m.place,
-    restricted: m.private ?? false,
-    require_all: m.rule === 'all',
     lat: m.point?.[1] ?? null,
     lng: m.point?.[0] ?? null,
     location_label: m.location ?? null,
@@ -392,6 +404,20 @@ export async function createLiveMission(
     notify: m.notify ?? false,
     save_location: saveLocation,
   }
+  if (m.organizer) {
+    data(
+      await client.rpc('sq_create_organized', {
+        ...common,
+        starts: m.release ?? null,
+        closes: m.deadline ?? null,
+        preferred: m.preferred ?? null,
+        surprise: !!m.private,
+        pet: m.petId ?? null,
+      }),
+    )
+    return
+  }
+  const args = { ...common, restricted: m.private ?? false, require_all: m.rule === 'all' }
   if (m.recurrence) {
     data(
       await client.rpc('sq_create_recurring', {
@@ -539,4 +565,49 @@ export async function saveBirthday(client: SupabaseClient, crew: string, edit: B
 
 export async function removeBirthday(client: SupabaseClient, crew: string, id: string) {
   data(await client.from('sq_birthdays').delete().eq('crew_id', crew).eq('id', id).select('id').single())
+}
+
+export async function liveOrganizerAction(client: SupabaseClient, id: string, action: OrganizerAction) {
+  data(await client.rpc('sq_organizer_action', { mid: id, verb: action }))
+}
+
+export function liveMemoryAccess(client: SupabaseClient, user: string): MemoryAccess {
+  return {
+    async loadMemories(mission) {
+      let query = client
+        .from('sq_mission_memories')
+        .select('mission_id,author_id,note,photo,updated_at')
+        .order('updated_at', { ascending: false })
+        .order('mission_id')
+        .order('author_id')
+      query = mission ? query.eq('mission_id', mission) : query.limit(12)
+      return data(await query.returns<Memory[]>())
+    },
+    async saveMemory(mission, draft) {
+      const table = client.from('sq_mission_memories')
+      if (!draft) {
+        data(await table.delete().eq('mission_id', mission).eq('author_id', user))
+        return
+      }
+      // Write without upsert so conflict resolution never needs UPDATE on the key columns.
+      const existing = data(
+        await table.select('author_id').eq('mission_id', mission).eq('author_id', user).maybeSingle(),
+      )
+      if (!existing) {
+        const inserted = await table.insert({ mission_id: mission, ...draft })
+        if (inserted.error?.code !== '23505') {
+          data(inserted)
+          return
+        }
+      }
+      data(
+        await table
+          .update(draft)
+          .eq('mission_id', mission)
+          .eq('author_id', user)
+          .select('mission_id')
+          .single(),
+      )
+    },
+  }
 }

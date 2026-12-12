@@ -10,6 +10,7 @@ import {
   initialize,
   materialize,
   operate,
+  organizeMission,
   status,
   visible,
   type Mission,
@@ -215,4 +216,31 @@ describe('directional game affinity', () => {
     const completed = operate(accepted, 'coffee', 'complete', now)
     expect(completed.rapportEvents?.map((event) => event.kind)).toEqual(['completed'])
   })
+})
+
+it('keeps the co-op surprise secret and credits its organizer independently of participation', () => {
+  const game = initialize()
+  const mission = {
+    ...game.missions.find((item) => item.id === 'crime')!,
+    organizer: 'nova',
+    owner: 'nova',
+    private: true,
+  }
+  const hidden = { ...game, missions: [mission] }
+  expect(visible(mission, 'jax')).toBe(false)
+  expect(operate(hidden, mission.id, 'complete')).toBe(hidden)
+  expect(organizeMission({ ...hidden, player: 'jax' }, mission.id, 'reveal').missions[0].private).toBe(true)
+  const ready = organizeMission(hidden, mission.id, 'organize')
+  expect(ready.awards).toMatchObject([{ player: 'nova', xp: 50, kind: 'organization' }])
+  expect(organizeMission(ready, mission.id, 'organize')).toBe(ready)
+  const shared = organizeMission(ready, mission.id, 'reveal')
+  expect(visible(shared.missions[0], 'jax')).toBe(true)
+  const first = operate(shared, mission.id, 'complete')
+  const both = operate({ ...first, player: 'jax' }, mission.id, 'complete')
+  expect(both.awards.map((award) => [award.player, award.xp])).toEqual([
+    ['nova', 50],
+    ['nova', 150],
+    ['jax', 150],
+  ])
+  expect(achievementCount({ ...both, player: 'nova' }, achievements[0])).toBe(1)
 })
