@@ -1,4 +1,8 @@
 export const russian: Readonly<Record<string, string>> = {
+  'Pushes enabled on this device': 'Пуши включены на этом устройстве',
+  'Pushes off on this device': 'Пуши выключены на этом устройстве',
+  'Could not load notification settings.': 'Не удалось загрузить настройки уведомлений.',
+
   'Crew sections': 'Разделы команды',
   Contacts: 'Контакты',
   'Crew members': 'Участники',

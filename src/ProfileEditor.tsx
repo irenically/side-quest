@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { Camera } from 'lucide-react'
 import { Avatar } from './Avatar'
 import { useLocale } from './locale'
 import type { Player, ProfileEdit } from './liveWorld'
@@ -61,11 +62,38 @@ export function ProfileEditor({
 
   return (
     <form className="mission-form profile-editor" onSubmit={submit}>
-      <Avatar
-        id={player.id}
-        name={name.trim() || player.login}
-        url={avatar === null ? undefined : preview || player.avatarUrl}
-      />
+      <div className="profile-portrait">
+        <Avatar
+          id={player.id}
+          name={name.trim() || player.login}
+          url={avatar === null ? undefined : preview || player.avatarUrl}
+        />
+        <div>
+          <label className="button avatar-upload">
+            <Camera size={17} aria-hidden="true" /> {t('Upload avatar')}
+            <input
+              className="sr-only"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={chooseAvatar}
+              disabled={busy}
+            />
+          </label>
+          {(avatar || (avatar === undefined && player.avatarUrl)) && (
+            <button
+              className="profile-remove"
+              type="button"
+              onClick={() => {
+                setAvatar(null)
+                setError('')
+              }}
+              disabled={busy}
+            >
+              {t('Remove avatar')}
+            </button>
+          )}
+        </div>
+      </div>
       <label>
         {t('Display nickname')}
         <input
@@ -78,25 +106,12 @@ export function ProfileEditor({
         />
       </label>
       <p>{t('Your crew sees this name. Your sign-in nickname stays the same.')}</p>
-      <label>
-        {t('Upload avatar')}
-        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} disabled={busy} />
-      </label>
-      {(avatar || (avatar === undefined && player.avatarUrl)) && (
-        <button
-          className="button"
-          type="button"
-          onClick={() => {
-            setAvatar(null)
-            setError('')
-          }}
-          disabled={busy}
-        >
-          {t('Remove avatar')}
-        </button>
-      )}
       {error && <p role="alert">{t(error)}</p>}
-      <button className="button primary" type="submit" disabled={busy}>
+      <button
+        className="button primary"
+        type="submit"
+        disabled={busy || (name.trim() === (player.displayName ?? '') && avatar === undefined)}
+      >
         {t(busy ? 'Please wait…' : 'Save profile')}
       </button>
     </form>

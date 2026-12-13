@@ -59,6 +59,8 @@ export function PushSettings() {
   const { locale, t } = useLocale()
   const [state, setState] = useState<Awaited<ReturnType<typeof loadPushDevice>>>()
   const [preferences, setPreferences] = useState<PushPreferences>(defaultPushPreferences)
+  const [loadError, setLoadError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => {
@@ -80,12 +82,15 @@ export function PushSettings() {
         }
       })
       .catch(() => {
-        if (active) setState(null)
+        if (active) {
+          setLoadError(true)
+          setState(null)
+        }
       })
     return () => {
       active = false
     }
-  }, [])
+  }, [attempt])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -128,90 +133,118 @@ export function PushSettings() {
   const standalone =
     matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone
+  const permission = typeof Notification === 'undefined' ? undefined : Notification.permission
   return (
     <section className="push-settings">
-      <h3>{t('Push notifications')}</h3>
       {ios && !standalone ? (
         <p>{t('Add Side Quest to your home screen and open it there to enable push notifications.')}</p>
       ) : state === undefined ? (
         <p role="status">{t('Checking notification support…')}</p>
-      ) : !state?.publicKey ? (
+      ) : loadError ? (
+        <div>
+          <p role="status">{t('Could not load notification settings.')}</p>
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              setLoadError(false)
+              setState(undefined)
+              setAttempt((value) => value + 1)
+            }}
+          >
+            {t('Try again')}
+          </button>
+        </div>
+      ) : permission === 'denied' ? (
+        <p role="status">{t('Allow notifications in your browser or device settings.')}</p>
+      ) : !state?.publicKey || !permission ? (
         <p>{t('Push notifications are unavailable in this browser.')}</p>
       ) : (
         <form className="mission-form" onSubmit={submit}>
-          <label className="objective">
-            <input
-              type="checkbox"
-              checked={preferences.requests}
-              disabled={busy}
-              onChange={(e) => setPreferences({ ...preferences, requests: e.target.checked })}
-            />
-            {t('Incoming side quests')}
-          </label>
-          <label className="objective">
-            <input
-              type="checkbox"
-              checked={preferences.scheduled}
-              disabled={busy}
-              onChange={(e) => setPreferences({ ...preferences, scheduled: e.target.checked })}
-            />
-            {t('Scheduled missions with announcements')}
-          </label>
-          <label className="objective">
-            <input
-              type="checkbox"
-              checked={preferences.birthdays}
-              disabled={busy}
-              onChange={(e) => setPreferences({ ...preferences, birthdays: e.target.checked })}
-            />
-            {t('Birthday reminders')}
-          </label>
-          <label className="objective">
-            <input
-              type="checkbox"
-              checked={preferences.occasions}
-              disabled={busy}
-              onChange={(e) => setPreferences({ ...preferences, occasions: e.target.checked })}
-            />
-            {t('Anniversary and holiday reminders')}
-          </label>
-
-          <div className="form-row">
-            <label>
-              {t('Quiet hours start')}
-              <input
-                required
-                type="time"
-                value={preferences.quiet_from}
-                disabled={busy}
-                onChange={(e) => setPreferences({ ...preferences, quiet_from: e.target.value })}
-              />
-            </label>
-            <label>
-              {t('Quiet hours end')}
-              <input
-                required
-                type="time"
-                value={preferences.quiet_to}
-                disabled={busy}
-                onChange={(e) => setPreferences({ ...preferences, quiet_to: e.target.value })}
-              />
-            </label>
-          </div>
-          <small>{t('Set both times equal to turn off quiet hours on this device.')}</small>
-          <div className="dialog-actions">
-            <button className="button primary" disabled={busy}>
-              {t(state.device ? 'Save push preferences' : 'Enable push on this device')}
-            </button>
-            {state.device && (
-              <button type="button" className="button" disabled={busy} onClick={turnOff}>
-                {t('Disable push on this device')}
+          <div className="push-device-status" data-enabled={!!state.device && permission === 'granted'}>
+            <strong>
+              {t(
+                state.device && permission === 'granted'
+                  ? 'Pushes enabled on this device'
+                  : 'Pushes off on this device',
+              )}
+            </strong>
+            <div className="dialog-actions">
+              <button className="button primary" disabled={busy}>
+                {t(state.device ? 'Save push preferences' : 'Enable push on this device')}
               </button>
-            )}
+              {state.device && (
+                <button type="button" className="button" disabled={busy} onClick={turnOff}>
+                  {t('Disable push on this device')}
+                </button>
+              )}
+            </div>
+            {message && <p role="status">{t(message)}</p>}
+          </div>
+          <div className="push-preferences">
+            <label className="objective">
+              <input
+                type="checkbox"
+                checked={preferences.requests}
+                disabled={busy}
+                onChange={(e) => setPreferences({ ...preferences, requests: e.target.checked })}
+              />
+              {t('Incoming side quests')}
+            </label>
+            <label className="objective">
+              <input
+                type="checkbox"
+                checked={preferences.scheduled}
+                disabled={busy}
+                onChange={(e) => setPreferences({ ...preferences, scheduled: e.target.checked })}
+              />
+              {t('Scheduled missions with announcements')}
+            </label>
+            <label className="objective">
+              <input
+                type="checkbox"
+                checked={preferences.birthdays}
+                disabled={busy}
+                onChange={(e) => setPreferences({ ...preferences, birthdays: e.target.checked })}
+              />
+              {t('Birthday reminders')}
+            </label>
+            <label className="objective">
+              <input
+                type="checkbox"
+                checked={preferences.occasions}
+                disabled={busy}
+                onChange={(e) => setPreferences({ ...preferences, occasions: e.target.checked })}
+              />
+              {t('Anniversary and holiday reminders')}
+            </label>
+
+            <div className="form-row">
+              <label>
+                {t('Quiet hours start')}
+                <input
+                  required
+                  type="time"
+                  value={preferences.quiet_from}
+                  disabled={busy}
+                  onChange={(e) => setPreferences({ ...preferences, quiet_from: e.target.value })}
+                />
+              </label>
+              <label>
+                {t('Quiet hours end')}
+                <input
+                  required
+                  type="time"
+                  value={preferences.quiet_to}
+                  disabled={busy}
+                  onChange={(e) => setPreferences({ ...preferences, quiet_to: e.target.value })}
+                />
+              </label>
+            </div>
+            <small>{t('Set both times equal to turn off quiet hours on this device.')}</small>
           </div>
         </form>
       )}
-      {message && <p role="status">{t(message)}</p>}
     </section>
   )
 }

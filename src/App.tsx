@@ -172,11 +172,15 @@ function Modal({
   title,
   onClose,
   extra = '',
+  settingsLayout = false,
+  onBack,
 }: {
   children: ReactNode
   title: string
   onClose: () => void
   extra?: string
+  settingsLayout?: boolean
+  onBack?: () => void
 }) {
   const { t } = useLocale()
   const reduced = useReducedMotion()
@@ -190,7 +194,7 @@ function Modal({
         dialog.current?.querySelectorAll<HTMLElement>(
           'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary',
         ) || [],
-      )
+      ).filter((element) => element.getClientRects().length > 0)
     focusable()[0]?.focus()
     const keyboard = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close.current()
@@ -215,7 +219,7 @@ function Modal({
   }, [])
   return (
     <motion.div
-      className={'scrim ' + extra}
+      className={'scrim ' + extra + (settingsLayout ? ' settings-scrim' : '')}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -226,15 +230,34 @@ function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="dialog"
+        className={settingsLayout ? 'dialog settings-dialog' : 'dialog'}
         initial={reduced ? false : { y: 22, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <button className="close icon-button" aria-label={t('Close')} onClick={onClose}>
-          <X size={20} />
-        </button>
-        {children}
+        {settingsLayout ? (
+          <>
+            <header className="settings-dialog-header">
+              {onBack && (
+                <button className="icon-button" aria-label={t('Back')} onClick={onBack}>
+                  <ArrowLeft size={20} />
+                </button>
+              )}
+              <h2>{title}</h2>
+              <button className="icon-button" aria-label={t('Close')} onClick={onClose}>
+                <X size={20} />
+              </button>
+            </header>
+            <div className="settings-dialog-body">{children}</div>
+          </>
+        ) : (
+          <>
+            <button className="close icon-button" aria-label={t('Close')} onClick={onClose}>
+              <X size={20} />
+            </button>
+            {children}
+          </>
+        )}
       </motion.section>
     </motion.div>
   )
@@ -285,7 +308,7 @@ export function App(
     if (url.pathname === '/crew') pageBody.current?.scrollTo({ top: 0 })
   }, [url.pathname, crewView])
   const [panel, setPanel] = useState<
-    'settings' | 'home' | 'inbox' | 'contacts' | 'profile' | 'pet' | 'edit-pet'
+    'settings' | 'home' | 'inbox' | 'contacts' | 'profile' | 'pet' | 'edit-pet' | 'push'
   >()
   const [contact, setContact] = useState('boss')
   const [feed, setFeed] = useState<'available' | 'upcoming'>('available')
@@ -1577,6 +1600,8 @@ export function App(
         {panel && (
           <Modal
             key={panel}
+            settingsLayout={panel === 'settings' || panel === 'profile' || panel === 'push'}
+            onBack={panel === 'push' ? () => setPanel('settings') : undefined}
             title={
               panel === 'inbox'
                 ? t('Incoming missions')
@@ -1591,7 +1616,9 @@ export function App(
                             ? 'Add NPC contact'
                             : panel === 'edit-pet'
                               ? 'Edit NPC contact'
-                              : 'Settings',
+                              : panel === 'push'
+                                ? 'Push notifications'
+                                : 'Settings',
                       )
             }
             onClose={() => setPanel(undefined)}
@@ -1724,7 +1751,6 @@ export function App(
             )}
             {panel === 'profile' && live && ownProfile && (
               <>
-                <h2>{t('My profile')}</h2>
                 <ProfileEditor
                   player={ownProfile}
                   save={live.saveProfile}
@@ -1733,30 +1759,27 @@ export function App(
                     setToast(t('Profile saved'))
                   }}
                 />
-                <button className="button" type="button" onClick={() => setPanel('settings')}>
-                  {t('Settings')}
+                <button className="settings-entry button" type="button" onClick={() => setPanel('settings')}>
+                  <Settings2 size={18} /> {t('Settings')} <ChevronRight size={17} />
                 </button>
               </>
             )}
+            {panel === 'push' && live && <PushSettings />}
             {panel === 'settings' && (
               <>
-                <div className="eyebrow">
-                  <Settings2 size={15} />
-                  {' ' + t('GAME OPTIONS')}
-                </div>
-                <h2>{t('SETTINGS')}</h2>
-                {live && (
-                  <button className="button" type="button" onClick={() => setPanel('profile')}>
-                    {t('Edit profile')}
-                  </button>
-                )}
                 {live ? (
-                  <button
-                    className="button"
-                    onClick={() => void live.signOut().catch(() => setToast(t('Could not sign out.')))}
-                  >
-                    {t('Sign out')}
-                  </button>
+                  <nav className="settings-menu" aria-label={t('Settings')}>
+                    <button className="settings-entry button" type="button" onClick={() => setPanel('push')}>
+                      <Bell size={18} /> {t('Push notifications')} <ChevronRight size={17} />
+                    </button>
+                    <button
+                      className="settings-entry button"
+                      type="button"
+                      onClick={() => setPanel('profile')}
+                    >
+                      <Users size={18} /> {t('Edit profile')} <ChevronRight size={17} />
+                    </button>
+                  </nav>
                 ) : (
                   <button className="button" onClick={switchPlayer}>
                     <ArrowDownUp size={16} />
@@ -1764,61 +1787,74 @@ export function App(
                     {t(other?.name ?? '')}
                   </button>
                 )}
-                <div className="options">
-                  <label>
-                    {t('Language')}
-                    <select value={locale} onChange={(e) => setLocale(e.target.value === 'ru' ? 'ru' : 'en')}>
-                      <option value="en">English</option>
-                      <option value="ru">Русский</option>
-                    </select>
-                  </label>
-                  {(['sound', 'vibration', 'announcements', 'random', 'paused'] as const).map((k) => (
-                    <label key={k}>
-                      <input
-                        type="checkbox"
-                        checked={k === 'random' ? surprisesEnabled(game) : (game.settings[k] ?? true)}
-                        onChange={(e) => pref(k, e.target.checked)}
-                      />
-                      {k === 'paused'
-                        ? t('Pause optional gameplay')
-                        : k === 'sound'
-                          ? t('Sound effects')
-                          : k === 'random'
-                            ? t('Optional world events')
-                            : k === 'announcements'
-                              ? t('Mission announcements')
-                              : t('Vibration')}
+                <details className="gameplay-settings" open={!live || undefined}>
+                  <summary>{t('GAME OPTIONS')}</summary>
+                  <div className="options">
+                    <label>
+                      {t('Language')}
+                      <select
+                        value={locale}
+                        onChange={(e) => setLocale(e.target.value === 'ru' ? 'ru' : 'en')}
+                      >
+                        <option value="en">English</option>
+                        <option value="ru">Русский</option>
+                      </select>
                     </label>
-                  ))}
-                  <label>
-                    {t('Animation intensity')}
-                    <select
-                      value={game.settings.intensity}
-                      onChange={(e) => pref('intensity', e.target.value as 'low' | 'full')}
-                    >
-                      <option value="full">{t('Cinematic')}</option>
-                      <option value="low">{t('Compact')}</option>
-                    </select>
-                  </label>
-                  <label>
-                    {t('Quiet hours')}{' '}
-                    <input
-                      aria-label={t('Quiet hours start')}
-                      type="time"
-                      value={game.settings.quietFrom}
-                      onChange={(e) => pref('quietFrom', e.target.value)}
-                    />
-                    <input
-                      aria-label={t('Quiet hours end')}
-                      type="time"
-                      value={game.settings.quietTo}
-                      onChange={(e) => pref('quietTo', e.target.value)}
-                    />
-                  </label>
-                </div>
-                {live && <AccountSettings onSignOut={live.signOut} onLeave={live.leaveCrew} />}
+                    {(['sound', 'vibration', 'announcements', 'random', 'paused'] as const).map((k) => (
+                      <label key={k}>
+                        <input
+                          type="checkbox"
+                          checked={k === 'random' ? surprisesEnabled(game) : (game.settings[k] ?? true)}
+                          onChange={(e) => pref(k, e.target.checked)}
+                        />
+                        {k === 'paused'
+                          ? t('Pause optional gameplay')
+                          : k === 'sound'
+                            ? t('Sound effects')
+                            : k === 'random'
+                              ? t('Optional world events')
+                              : k === 'announcements'
+                                ? t('Mission announcements')
+                                : t('Vibration')}
+                      </label>
+                    ))}
+                    <label>
+                      {t('Animation intensity')}
+                      <select
+                        value={game.settings.intensity}
+                        onChange={(e) => pref('intensity', e.target.value as 'low' | 'full')}
+                      >
+                        <option value="full">{t('Cinematic')}</option>
+                        <option value="low">{t('Compact')}</option>
+                      </select>
+                    </label>
+                    <label>
+                      {t('Quiet hours')}{' '}
+                      <input
+                        aria-label={t('Quiet hours start')}
+                        type="time"
+                        value={game.settings.quietFrom}
+                        onChange={(e) => pref('quietFrom', e.target.value)}
+                      />
+                      <input
+                        aria-label={t('Quiet hours end')}
+                        type="time"
+                        value={game.settings.quietTo}
+                        onChange={(e) => pref('quietTo', e.target.value)}
+                      />
+                    </label>
+                  </div>
+                </details>
                 <SetupGuide demo={!live} />
-                {live && <PushSettings />}
+                {live && <AccountSettings onSignOut={live.signOut} onLeave={live.leaveCrew} />}
+                {live && (
+                  <button
+                    className="button"
+                    onClick={() => void live.signOut().catch(() => setToast(t('Could not sign out.')))}
+                  >
+                    {t('Sign out')}
+                  </button>
+                )}
                 {!live && (
                   <div className="demo-clock">
                     <div className="eyebrow">
