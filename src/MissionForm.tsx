@@ -143,6 +143,20 @@ export function MissionForm({
   }
   return (
     <form className="mission-form" onSubmit={handleSubmit(onSubmit)}>
+      <button
+        type="button"
+        className="button relationship-quest-shortcut"
+        aria-pressed={values.assignee === 'me' && values.category === 'relationship'}
+        disabled={busy}
+        onClick={() => {
+          setValue('assignee', 'me', { shouldDirty: true })
+          setValue('category', 'relationship', { shouldDirty: true })
+          setValue('recipient', undefined)
+          setFocus('title')
+        }}
+      >
+        <Heart size={17} aria-hidden="true" /> {t('A quest for me, for our relationship')}
+      </button>
       <section className="mission-presets" aria-labelledby="mission-presets-title">
         <h2 id="mission-presets-title">{t('Quest ideas')}</h2>
         <div className="mission-preset-grid">{missionPresets.slice(0, 4).map(presetButton)}</div>
@@ -216,6 +230,23 @@ export function MissionForm({
           <small>{errors.xp?.message && t(errors.xp.message)}</small>
         </label>
       </div>
+      {values.assignee === 'me' && values.category === 'relationship' && (
+        <div className="organizer-options">
+          <p>{t('Complete this quest yourself to earn Relationship XP.')}</p>
+          <label className="objective">
+            <input type="checkbox" {...register('private')} /> {t('Private mission')}
+          </label>
+          {partner && (
+            <small>
+              {t(
+                values.private
+                  ? 'A private quest still earns XP and leaves the crew’s affinity scores alone.'
+                  : 'A shared quest also raises your crew’s game affinity toward you when you complete it.',
+              )}
+            </small>
+          )}
+        </div>
+      )}
       {values.category === 'pet' && !!pets?.length && (
         <label>
           {t('Pet')}
@@ -395,7 +426,7 @@ export function MissionForm({
               <input type="checkbox" {...register('sequential')} />
               {' ' + t('Complete objectives in order')}
             </label>
-            {values.assignee === 'me' && (
+            {values.assignee === 'me' && values.category !== 'relationship' && (
               <label>
                 <input type="checkbox" {...register('private')} />
                 {' ' + t('Private mission')}

@@ -2519,3 +2519,14 @@ input[type='checkbox'] {
     font-size: max(16px, 1rem);
   }
 }
+
+.mission-form .relationship-quest-shortcut {
+  justify-self: stretch;
+  min-height: 44px;
+  color: #ffc0d8;
+  border-color: #80516e;
+}
+.relationship-quest-shortcut[aria-pressed='true'] {
+  background: #422238;
+  border-color: var(--pink);
+}
