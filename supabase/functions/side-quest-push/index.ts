@@ -80,7 +80,7 @@ Deno.serve(async (request) => {
                     : 'A mission is available.'
             const payload =
               'birthday_id' in job ? { birthday: job.birthday_id, body } : { mission: job.mission_id, body }
-            await webPush.sendNotification(
+            const response = await webPush.sendNotification(
               { endpoint: job.endpoint, keys: { p256dh: job.p256dh, auth: job.auth } },
               JSON.stringify(payload),
               {
@@ -93,10 +93,12 @@ Deno.serve(async (request) => {
                 },
               },
             )
+            console.info('Push provider accepted notification', response.statusCode)
             outcome = 'sent'
           }
         } catch (reason) {
           const status = (reason as { statusCode?: number }).statusCode
+          console.warn('Push provider delivery error', status ?? 'network')
           if (status === 404 || status === 410) outcome = 'gone'
           else if (status && status < 500 && status !== 429) outcome = 'failed'
         }
