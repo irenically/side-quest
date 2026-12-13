@@ -74,6 +74,7 @@ type MissionRow = {
   preferred_at: string | null
   deadline_at: string | null
   private: boolean
+  affects_affinity: boolean | null
   completion_rule: 'all' | 'shared'
   sequential: boolean
   notify: boolean
@@ -333,6 +334,7 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
       timezone: m.mission_templates?.timezone,
       repeatStopped: m.mission_templates?.next_release === null,
       private: m.private,
+      affectsAffinity: m.affects_affinity ?? undefined,
       rule: m.completion_rule,
       sequential: m.sequential,
       notify: m.notify,
@@ -449,6 +451,26 @@ export async function createLiveMission(
     return
   }
   const args = { ...common, restricted: m.private ?? false, require_all: m.rule === 'all' }
+  if (m.affectsAffinity !== undefined) {
+    data(
+      await client.rpc('sq_create_personal_with_affinity', {
+        draft: {
+          ...args,
+          affects_affinity: m.affectsAffinity,
+          starts: m.release ?? null,
+          closes: m.deadline ?? null,
+          preferred: m.preferred ?? null,
+          start_day: m.repeatStart ?? null,
+          cadence: m.recurrence ?? null,
+          weekdays: m.weekdays ?? [],
+          clock: m.reset ?? null,
+          close_clock: m.endTime ?? null,
+          zone: m.timezone ?? null,
+        },
+      }),
+    )
+    return
+  }
   if (m.recurrence) {
     data(
       await client.rpc('sq_create_recurring', {

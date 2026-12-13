@@ -285,19 +285,21 @@ test('keeps the mobile mission feed and its controls inside one panel', async ({
   await expect(page.getByRole('heading', { name: 'HOME BASE', exact: true })).toBeVisible()
 })
 
-test('sets up an original self-assigned relationship quest without filling its text', async ({ page }) => {
+test('adds affinity to an original quest while keeping its Personal category', async ({ page }) => {
   await page.getByRole('link', { name: 'New Mission' }).click()
-  const title = page.getByLabel('Mission title')
-  const description = page.getByLabel('Description')
-  await title.fill('Groceries for our dinner')
-  await page.getByRole('button', { name: 'A quest for me, for our relationship' }).click()
-  await expect(title).toHaveValue('Groceries for our dinner')
-  await expect(description).toHaveValue('')
+  await page.getByLabel('Mission title').fill('Groceries for our dinner')
+  await page.getByRole('checkbox', { name: 'Also improve game affinity' }).check()
   await expect(page.getByLabel('Assigned to')).toHaveValue('me')
-  await expect(page.getByRole('combobox', { name: 'Category', exact: true })).toHaveValue('relationship')
-  await expect(page.getByText('Complete this quest yourself to earn Relationship XP.')).toBeVisible()
-  await page.getByRole('checkbox', { name: 'Private mission', exact: true }).click()
-  await expect(page.getByText(/A private quest still earns XP/)).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Category', exact: true })).toHaveValue('self')
   await page.getByRole('button', { name: 'Create mission', exact: true }).click()
   await expect(page.getByText('Mission added to the world', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Missions', exact: true }).click()
+  await page.getByRole('button', { name: /Groceries for our dinner/ }).click()
+  await page.getByRole('button', { name: 'Complete mission' }).click()
+  await expect(
+    page.getByRole('dialog', { name: 'Mission passed' }).getByText('+50 PERSONAL XP'),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: 'Reputation' }).click()
+  await expect(page.getByRole('meter', { name: 'Jax → You' })).toHaveJSProperty('value', 58)
 })

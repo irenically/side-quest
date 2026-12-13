@@ -40,6 +40,7 @@ export interface Mission {
   repeatSeed?: string
   repeatStart?: string
   private?: boolean
+  affectsAffinity?: boolean
   rule?: 'all' | 'shared'
   done?: string[]
   objectives?: { title: string; checked: boolean }[]
@@ -491,7 +492,8 @@ function applyRapport(game: Game, mission: Mission, next: Mission, now: Date) {
         ? [mission.owner]
         : mission.assigned.length > 1
           ? mission.assigned
-          : mission.place === 'home' || ['relationship', 'crew'].includes(mission.category)
+          : (mission.affectsAffinity ??
+              (mission.place === 'home' || ['relationship', 'crew'].includes(mission.category)))
             ? crew
             : []
     return observers

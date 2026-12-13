@@ -79,12 +79,10 @@ export const russian: Readonly<Record<string, string>> = {
 
   'Enter the game': 'Вход в игру',
   'The city has plans of its own.': 'У города свои планы',
-  'A quest for me, for our relationship': 'Квест себе на отношения',
-  'Complete this quest yourself to earn Relationship XP.': 'После выполнения ты получишь XP отношений.',
-  'A private quest still earns XP and leaves the crew’s affinity scores alone.':
-    'Закрытый квест приносит XP отношений. Шкала игрового отношения не изменится.',
-  'A shared quest also raises your crew’s game affinity toward you when you complete it.':
-    'Когда выполнишь открытый квест, игровое отношение других участников к тебе вырастет.',
+  'Also improve game affinity': 'Также повысить игровое отношение',
+  'Private quests leave affinity scores alone.': 'Закрытые задания не влияют на игровое отношение.',
+  'If enabled, completing the quest raises your crew’s game affinity toward you. You still earn Personal XP.':
+    'Если включить, после выполнения вырастет игровое отношение команды к тебе. За задание ты получишь личный XP.',
   You: 'Ты',
   'I’ll organize · +50 Relationship XP': 'Я организую · +50 XP отношений',
   'Keep this quest hidden until I reveal it': 'Держать квест в секрете, пока я его не открою',

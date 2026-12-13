@@ -604,6 +604,10 @@ export function App(
       endTime: data.endTime || undefined,
       organizer: organizing ? player.id : undefined,
       private: organizing ? !!data.surprise : data.private && data.assignee === 'me',
+      affectsAffinity:
+        data.assignee === 'me' && data.category === 'self'
+          ? !!data.affectsAffinity && !data.private
+          : undefined,
       rule: data.assignee === 'crew' ? (data.shared && !organizing ? 'shared' : 'all') : undefined,
       objectives: data.objectives
         ?.split('\n')

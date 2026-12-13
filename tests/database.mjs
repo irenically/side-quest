@@ -891,4 +891,69 @@ assert.equal(await scalar(points, [household]), 0)
 console.log(
   'Last shared locations verified: one point per player, crew isolation, owner-only updates and deletion, coordinate validation and expiry.',
 )
+
+await p.exec('reset role')
+await p.exec(
+  readFileSync(
+    new URL('../supabase/migrations/20261213210000_personal_affinity.sql', import.meta.url),
+    'utf8',
+  ),
+)
+const createPersonal = 'select public.sq_create_personal_with_affinity($1)'
+const draftPersonal = {
+  crew: household,
+  label: 'Cooking ahead',
+  details: '',
+  kind: 'self',
+  reward: 45,
+  recipients: [first],
+  scope: 'home',
+  restricted: false,
+  objectives: [],
+  sequential: false,
+  notify: false,
+  save_location: false,
+  affects_affinity: true,
+}
+await as(first)
+const helpful = await scalar(createPersonal, [draftPersonal])
+await scalar(missionAction, [helpful, 'complete'])
+assert.deepEqual(await eventKinds(helpful), ['completed'])
+assert.equal(
+  await scalar('select category from public.xp_transactions where mission_id=$1', [helpful]),
+  'self',
+)
+const privatePrep = await scalar(createPersonal, [{ ...draftPersonal, restricted: true }])
+await scalar(missionAction, [privatePrep, 'complete'])
+assert.deepEqual(await eventKinds(privatePrep), [])
+const ordinaryPrep = await scalar(createPersonal, [{ ...draftPersonal, affects_affinity: false }])
+await scalar(missionAction, [ordinaryPrep, 'complete'])
+assert.deepEqual(await eventKinds(ordinaryPrep), [])
+await assert.rejects(scalar(createPersonal, [{ ...draftPersonal, recipients: [second] }]))
+const repeatingPrep = await scalar(createPersonal, [
+  { ...draftPersonal, cadence: 'daily', clock: '12:00', zone: 'UTC', weekdays: [] },
+])
+await as(second)
+assert.equal(
+  await scalar(
+    'select towards from (select toward_id as towards from public.sq_rapport_events where mission_id=$1) a',
+    [helpful],
+  ),
+  first,
+)
+assert.equal(await scalar('select count(*) from public.mission_instances where id=$1', [privatePrep]), 0)
+await as(third)
+assert.deepEqual(await eventKinds(helpful), [])
+await assert.rejects(scalar(createPersonal, [{ ...draftPersonal, recipients: [third] }]))
+await p.exec('reset role')
+await scalar("select private.sq_generate_repeats(now()+interval '2 days')")
+assert.ok(
+  (await scalar(
+    'select count(*) from public.mission_instances where template_id=(select template_id from public.mission_instances where id=$1) and id<>$1 and affects_affinity',
+    [repeatingPrep],
+  )) > 0,
+)
+console.log(
+  'Personal affinity verified: opt-in, Personal XP, private and opt-out behavior, crew isolation, recurrence.',
+)
 await p.close()
