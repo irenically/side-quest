@@ -1,5 +1,6 @@
 import { BellRing, EllipsisVertical, PlusSquare, Share, Smartphone } from 'lucide-react'
 import { GuideSteps } from './GuideSteps'
+import { SettingToggle } from './SettingToggle'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLocale } from './locale'
 import {
@@ -182,42 +183,17 @@ export function PushSettings() {
             {message && <p role="status">{t(message)}</p>}
           </div>
           <div className="push-preferences">
-            <label className="objective">
-              <input
-                type="checkbox"
-                checked={preferences.requests}
-                disabled={busy}
-                onChange={(e) => setPreferences({ ...preferences, requests: e.target.checked })}
-              />
-              {t('Incoming side quests')}
-            </label>
-            <label className="objective">
-              <input
-                type="checkbox"
-                checked={preferences.scheduled}
-                disabled={busy}
-                onChange={(e) => setPreferences({ ...preferences, scheduled: e.target.checked })}
-              />
-              {t('Scheduled missions with announcements')}
-            </label>
-            <label className="objective">
-              <input
-                type="checkbox"
-                checked={preferences.birthdays}
-                disabled={busy}
-                onChange={(e) => setPreferences({ ...preferences, birthdays: e.target.checked })}
-              />
-              {t('Birthday reminders')}
-            </label>
-            <label className="objective">
-              <input
-                type="checkbox"
-                checked={preferences.occasions}
-                disabled={busy}
-                onChange={(e) => setPreferences({ ...preferences, occasions: e.target.checked })}
-              />
-              {t('Anniversary and holiday reminders')}
-            </label>
+            <div className="setting-list">
+              {([
+                ['requests', 'Incoming side quests'],
+                ['scheduled', 'Scheduled missions with announcements'],
+                ['birthdays', 'Birthday reminders'],
+                ['occasions', 'Anniversary and holiday reminders'],
+              ] as const).map(([key, label]) => (
+                <SettingToggle key={key} label={t(label)} checked={preferences[key]} disabled={busy}
+                  onChange={(e) => setPreferences({ ...preferences, [key]: e.target.checked })} />
+              ))}
+            </div>
 
             <div className="form-row">
               <label>

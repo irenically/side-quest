@@ -1,0 +1,22 @@
+import { expect, test } from '@playwright/test'
+
+test('switches the Side Quest theme and keeps the selected mode on reload', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await page.goto('./')
+  const root = page.locator('html')
+  await expect(root).toHaveClass(/\bdark\b/)
+  await page.getByRole('button', { name: 'Player settings and switch player' }).click()
+  const appearance = page.getByRole('group', { name: 'Appearance' })
+  await appearance.getByRole('button', { name: 'Light' }).click()
+  await expect(root).toHaveClass(/\blight\b/)
+  await expect(page.getByRole('dialog')).toHaveCSS('color', 'rgb(39, 24, 44)')
+  await page.reload()
+  await expect(root).toHaveClass(/\blight\b/)
+  await page.getByRole('link', { name: 'New Mission', exact: true }).click()
+  await expect(page.getByLabel('Mission title')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.getByRole('button', { name: 'Player settings and switch player' }).click()
+  await appearance.getByRole('button', { name: 'System' }).click()
+  await expect(root).toHaveClass(/\bdark\b/)
+})

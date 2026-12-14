@@ -2,9 +2,12 @@ import { useLocale } from './locale'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
+import Button from '@mui/material/Button'
 import { ArrowRight, Heart, MapPin, PawPrint, Radio, Sparkles, Users } from 'lucide-react'
 import { categories, type Favorite } from './game'
 import { missionPresets } from './missionPresets'
+import { categoryTone } from './appearance'
+import { SettingToggle } from './SettingToggle'
 const schema = z
   .object({
     title: z
@@ -119,7 +122,7 @@ export function MissionForm({
         key={preset.title}
         disabled={busy}
         className="mission-preset"
-        style={{ borderColor: categories[preset.category].color + '65' }}
+        style={{ borderColor: `color-mix(in srgb, ${categoryTone(preset.category)} 45%, var(--line))` }}
         onClick={() => {
           const current = getValues()
           reset({
@@ -136,7 +139,7 @@ export function MissionForm({
           requestAnimationFrame(() => setFocus('title'))
         }}
       >
-        <Icon size={19} style={{ color: categories[preset.category].color }} aria-hidden="true" />
+        <Icon size={19} style={{ color: categoryTone(preset.category) }} aria-hidden="true" />
         <span>{t(preset.title)}</span>
         <ArrowRight size={14} aria-hidden="true" />
       </button>
@@ -144,25 +147,19 @@ export function MissionForm({
   }
   return (
     <form className="mission-form" onSubmit={handleSubmit(onSubmit)}>
-      <section className="mission-presets" aria-labelledby="mission-presets-title">
-        <h2 id="mission-presets-title">{t('Quest ideas')}</h2>
-        <div className="mission-preset-grid">{missionPresets.slice(0, 4).map(presetButton)}</div>
-        <details>
-          <summary>{t('More quest ideas')}</summary>
-          <div className="mission-preset-grid">{missionPresets.slice(4).map(presetButton)}</div>
-        </details>
-      </section>
       <label>
         {t('Mission title')}
-        <input placeholder={t('e.g. Operation: Caffeine')} {...register('title')} />
-        <small>{errors.title?.message && t(errors.title.message)}</small>
+        <input placeholder={t('e.g. Operation: Caffeine')} aria-required="true"
+          aria-invalid={!!errors.title} aria-describedby={errors.title ? 'mission-title-error' : undefined}
+          {...register('title')} />
+        {errors.title?.message && <small id="mission-title-error" role="alert">{t(errors.title.message)}</small>}
       </label>
       <label>
         {t('Description')}
         <textarea placeholder={t('What’s the plan?')} rows={3} {...register('description')} />
-        <small>{errors.description?.message && t(errors.description.message)}</small>
+        {errors.description?.message && <small role="alert">{t(errors.description.message)}</small>}
       </label>
-      <div className="form-row">
+      <div className="form-row mission-basics">
         <label>
           {t('Assigned to')}
           <select {...register('assignee')}>
@@ -175,20 +172,6 @@ export function MissionForm({
             {partner && <option value="crew">{t(live ? 'Whole crew' : 'Both players')}</option>}
           </select>
         </label>
-        {canOrganize && (
-          <div className="organizer-options">
-            <label className="objective">
-              <input type="checkbox" {...register('organize')} />
-              {t('I’ll organize · +50 Relationship XP')}
-            </label>
-            {values.organize && (
-              <label className="objective">
-                <input type="checkbox" {...register('surprise')} />
-                {t('Keep this quest hidden until I reveal it')}
-              </label>
-            )}
-          </div>
-        )}
         {values.assignee === 'partner' && crewMembers && crewMembers.length > 1 && (
           <label>
             {t('Player')}
@@ -211,25 +194,24 @@ export function MissionForm({
             ))}
           </select>
         </label>
-        <label>
-          {t('XP reward')}
-          <input type="number" min={1} max={500} {...register('xp', { valueAsNumber: true })} />
-          <small>{errors.xp?.message && t(errors.xp.message)}</small>
-        </label>
+        {canOrganize && (
+          <div className="organizer-options">
+            <SettingToggle label={t('I’ll organize · +50 Relationship XP')} {...register('organize')} />
+            {values.organize && (
+              <SettingToggle label={t('Keep this quest hidden until I reveal it')} {...register('surprise')} />
+            )}
+          </div>
+        )}
       </div>
       {values.assignee === 'me' && values.category === 'self' && partner && (
-        <div className="organizer-options">
-          <label className="objective">
-            <input type="checkbox" {...register('affectsAffinity')} disabled={!!values.private} />
-            {t('Also improve game affinity')}
-          </label>
-          <small>
-            {t(
-              values.private
-                ? 'Private quests leave affinity scores alone.'
-                : 'If enabled, completing the quest raises your crew’s game affinity toward you. You still earn Personal XP.',
-            )}
-          </small>
+        <div className="mission-affinity">
+          <SettingToggle label={t('Also improve game affinity')} {...register('affectsAffinity')}
+            disabled={!!values.private} aria-describedby={values.private || values.affectsAffinity ? 'affinity-hint' : undefined} />
+          {(values.private || values.affectsAffinity) && (
+            <small id="affinity-hint">{t(values.private
+              ? 'Private quests leave affinity scores alone.'
+              : 'If enabled, completing the quest raises your crew’s game affinity toward you. You still earn Personal XP.')}</small>
+          )}
         </div>
       )}
       {values.category === 'pet' && !!pets?.length && (
@@ -245,9 +227,25 @@ export function MissionForm({
           </select>
         </label>
       )}
+      <details className="mission-ideas">
+        <summary>{t('Quest ideas')}</summary>
+        <section className="mission-presets" aria-label={t('Quest ideas')}>
+          <div className="mission-preset-grid">{missionPresets.slice(0, 4).map(presetButton)}</div>
+          <details>
+            <summary>{t('More quest ideas')}</summary>
+            <div className="mission-preset-grid">{missionPresets.slice(4).map(presetButton)}</div>
+          </details>
+        </section>
+      </details>
       <details open={draft.point ? true : undefined}>
         <summary>{t('Advanced settings')}</summary>
         <div className="advanced">
+          <label>
+            {t('XP reward')}
+            <input type="number" min={1} max={500} {...register('xp', { valueAsNumber: true })} />
+            <small>{errors.xp?.message && t(errors.xp.message)}</small>
+          </label>
+
           <div className="form-row">
             <label>
               {t('Location')}
@@ -444,9 +442,11 @@ export function MissionForm({
           </div>
         </div>
       </details>
-      <button type="submit" className="button primary" disabled={busy}>
-        {values.assignee === 'partner' ? t('Send side quest') : t('Create mission')} <ArrowRight size={16} />
-      </button>
+      <Button type="submit" variant="contained" className="mission-submit" disabled={busy}
+        sx={{ alignSelf: 'start', justifySelf: 'start', background: 'var(--sq-sunset)', color: 'var(--sq-sunset-ink)' }}
+        endIcon={<ArrowRight size={16} aria-hidden="true" />}>
+        {values.assignee === 'partner' ? t('Send side quest') : t('Create mission')}
+      </Button>
     </form>
   )
 }

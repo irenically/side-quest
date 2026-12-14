@@ -26,7 +26,6 @@ import {
   Trophy,
   Users,
   X,
-  Zap,
 } from 'lucide-react'
 import { WorldMap, CategoryIcon } from './WorldMap'
 import {
@@ -72,11 +71,14 @@ import { AchievementGallery } from './AchievementGallery'
 import { AccountSettings } from './AccountSettings'
 import { MissionEditor } from './MissionEditor'
 import { MissionForm, type Draft } from './MissionForm'
+import { AppearanceSetting, categoryTone } from './appearance'
+import { Wordmark } from './Wordmark'
+import { SettingToggle } from './SettingToggle'
 
 const stamp = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 const dateLabel = (d: string, locale: string) =>
   new Date(d).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-const tint = (category: Category) => ({ '--accent': categories[category].color }) as CSSProperties
+const tint = (category: Category) => ({ '--accent': categoryTone(category) }) as CSSProperties
 const loc = (m: Mission, t: (message: string) => string) =>
   m.place === 'map' ? m.location || t('Pinned location') : m.place === 'home' ? t('Home Base') : t('Anywhere')
 const quickInvites = {
@@ -732,13 +734,8 @@ export function App(
             setBasePicking(false)
           }}
         >
-          <span className="brand-mark">
-            <Zap size={21} fill="currentColor" />
-          </span>
-          <span>
-            <strong>
-              SIDE <i>QUEST</i>
-            </strong>
+          <span className="brand-lockup">
+            <Wordmark />
             <small>{t('LIFE IS BETTER IN CO-OP.')}</small>
           </span>
         </NavLink>
@@ -997,15 +994,7 @@ export function App(
           {url.pathname === '/new' && (
             <>
               <div className="page-head">
-                <div className="eyebrow">
-                  <i />
-                  {' ' + t('MISSION CONTROL')}
-                </div>
-                <h1>
-                  {t('NEW') + ' '}
-                  <em>{t('MISSION')}</em>
-                </h1>
-                <p>{t('Give yourself or your crew something to look forward to.')}</p>
+                <h1>{t('NEW') + ' '}<em>{t('MISSION')}</em></h1>
               </div>
               <MissionForm
                 key={player.id}
@@ -1791,6 +1780,7 @@ export function App(
                     {t(other?.name ?? '')}
                   </button>
                 )}
+                <AppearanceSetting />
                 <details className="gameplay-settings" open={!live || undefined}>
                   <summary>{t('GAME OPTIONS')}</summary>
                   <div className="options">
@@ -1804,24 +1794,19 @@ export function App(
                         <option value="ru">Русский</option>
                       </select>
                     </label>
-                    {(['sound', 'vibration', 'announcements', 'random', 'paused'] as const).map((k) => (
-                      <label key={k}>
-                        <input
-                          type="checkbox"
-                          checked={k === 'random' ? surprisesEnabled(game) : (game.settings[k] ?? true)}
-                          onChange={(e) => pref(k, e.target.checked)}
-                        />
-                        {k === 'paused'
-                          ? t('Pause optional gameplay')
-                          : k === 'sound'
-                            ? t('Sound effects')
-                            : k === 'random'
-                              ? t('Optional world events')
-                              : k === 'announcements'
-                                ? t('Mission announcements')
-                                : t('Vibration')}
-                      </label>
-                    ))}
+                    <div className="setting-list">
+                      {([
+                        ['sound', 'Sound effects'],
+                        ['vibration', 'Vibration'],
+                        ['announcements', 'Mission announcements'],
+                        ['random', 'Optional world events'],
+                        ['paused', 'Pause optional gameplay'],
+                      ] as const).map(([key, label]) => (
+                        <SettingToggle key={key} label={t(label)}
+                          checked={key === 'random' ? surprisesEnabled(game) : (game.settings[key] ?? true)}
+                          onChange={(e) => pref(key, e.target.checked)} />
+                      ))}
+                    </div>
                     <label>
                       {t('Animation intensity')}
                       <select
@@ -1832,21 +1817,19 @@ export function App(
                         <option value="low">{t('Compact')}</option>
                       </select>
                     </label>
-                    <label>
-                      {t('Quiet hours')}{' '}
-                      <input
-                        aria-label={t('Quiet hours start')}
-                        type="time"
-                        value={game.settings.quietFrom}
-                        onChange={(e) => pref('quietFrom', e.target.value)}
-                      />
-                      <input
-                        aria-label={t('Quiet hours end')}
-                        type="time"
-                        value={game.settings.quietTo}
-                        onChange={(e) => pref('quietTo', e.target.value)}
-                      />
-                    </label>
+                    <fieldset className="gameplay-quiet-hours">
+                      <legend>{t('Quiet hours')}</legend>
+                      <label>
+                        {t('Quiet hours start')}
+                        <input type="time" value={game.settings.quietFrom}
+                          onChange={(e) => pref('quietFrom', e.target.value)} />
+                      </label>
+                      <label>
+                        {t('Quiet hours end')}
+                        <input type="time" value={game.settings.quietTo}
+                          onChange={(e) => pref('quietTo', e.target.value)} />
+                      </label>
+                    </fieldset>
                   </div>
                 </details>
                 <SetupGuide demo={!live} />

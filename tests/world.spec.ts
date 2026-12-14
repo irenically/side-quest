@@ -121,6 +121,7 @@ test('shows achievement categories and unlocks an achievement from a completed q
 test('starts an editable quest from an idea and creates it through the normal form', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('link', { name: 'New Mission', exact: true }).click()
+  await page.getByText('Quest ideas', { exact: true }).click()
   const ideas = page.getByRole('region', { name: 'Quest ideas' })
   await ideas.getByRole('button', { name: 'Play with the pet' }).click()
   await expect(page.getByLabel('Mission title')).toHaveValue('Play with the pet')

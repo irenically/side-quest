@@ -88,3 +88,13 @@ After signing in, open **My profile → Settings → Push notifications** to opt
 Open **Crew → Important dates** to set your own date or add someone close to the crew. Only a name and month/day are needed for a loved one. Crew members can view the shared list. Each member manages their own birthday, and crew members can update shared contacts. Pick a reminder from 1, 3, 7, 14, or 30 days before the date. On each device, enable **Birthday reminders** in **Settings → Push notifications**. Reminders start at 09:00 in the device time zone and respect quiet hours. February 29 is observed on February 28 in ordinary years.
 
 **Crew → Important dates** also supports annual anniversaries and custom holidays. An optional starting year displays the anniversary count. The Lithuanian calendar uses Europe/Vilnius to show the current or next Saturday and Sunday, and lists statutory holidays under [Article 123 of the Lithuanian Labour Code](https://e-seimas.lrs.lt/portal/legalAct/lt/TAD/10c6bfd07bd511e6a0f68fd135e6f40c/asr). Choose **Remind me** on any official holiday, and enable **Anniversary and holiday reminders** in device push settings.
+
+### Interface design system
+
+Side Quest uses `@irenically/design-system` for the MUI theme contract and shared spacing, surface, control, and accessibility rules. The vendored tarball keeps credential-free installs and Pages builds independent of access to the private design-system repository. It was packed from [design-system commit a7a3166](https://github.com/irenically/design-system/commit/a7a316692bf6121b2c2d55c2f5d630147ccbda38).
+
+The Side Quest palette in `src/appearance.tsx` includes a night scheme, a light scheme, and category-specific mission accents. The appearance setting is local to the device and defaults to dark. The illustrated sign-in and map retain their scene lighting for readability. Inter covers English and Cyrillic UI text, while the display headings and Lucide icons retain the game's identity.
+
+To update the library, pack the reviewed design-system revision with `npm run build:lib` and `npm pack`, replace the tarball reference in `package.json`, and regenerate the lockfile with `npm install`.
+
+Interface reviews use [UI/UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/dc798091282c826f85948d65968ac75492e62b9d) as a checklist for consistent field heights, clearly labeled controls, comfortable touch targets, responsive type, and progressive disclosure. Side Quest’s design-system preset supplies the tokens and preserves the game’s visual identity.

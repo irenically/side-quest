@@ -2,14 +2,15 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import { Compass, Heart, LockKeyhole, PawPrint, Sparkles, Trophy, Users } from 'lucide-react'
 import { achievementGroups, achievementProgress, type AchievementGroup, type Game } from './game'
 import { useLocale } from './locale'
+import { categoryTone } from './appearance'
 
 const groupStyle = {
-  general: { label: 'General', icon: Trophy, color: '#ffd18d' },
-  self: { label: 'Personal', icon: Sparkles, color: '#7be9da' },
-  relationship: { label: 'Relationship', icon: Heart, color: '#ff91b7' },
-  crew: { label: 'Co-op', icon: Users, color: '#bba1ff' },
-  pet: { label: 'Pet care', icon: PawPrint, color: '#ffbf80' },
-  world: { label: 'Exploration', icon: Compass, color: '#9bc6ff' },
+  general: { label: 'General', icon: Trophy, color: 'var(--peach)' },
+  self: { label: 'Personal', icon: Sparkles, color: categoryTone('self') },
+  relationship: { label: 'Relationship', icon: Heart, color: categoryTone('relationship') },
+  crew: { label: 'Co-op', icon: Users, color: categoryTone('crew') },
+  pet: { label: 'Pet care', icon: PawPrint, color: categoryTone('pet') },
+  world: { label: 'Exploration', icon: Compass, color: 'var(--mui-palette-info-main)' },
 } as const
 
 export function AchievementGallery({ game }: { game: Game }) {
