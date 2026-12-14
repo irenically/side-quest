@@ -406,6 +406,11 @@ export const russian: Readonly<Record<string, string>> = {
   'Push preferences saved.': 'Настройки пушей сохранены.',
   'Push notifications enabled on this device.': 'Пуши включены на этом устройстве.',
   'Push notifications disabled on this device.': 'Пуши отключены на этом устройстве.',
+  'Open Settings → Notifications → Side Quest and turn on Allow Notifications.':
+    'Открой «Настройки» → «Уведомления» → Side Quest и включи «Допуск уведомлений».',
+  'In your browser, open site permissions for Side Quest and allow notifications. On Android, also check that notifications are allowed for your browser in system settings.':
+    'В браузере открой разрешения сайта Side Quest и разреши уведомления. На Android также проверь, что уведомления для браузера разрешены в системных настройках.',
+  'Mission journal': 'Журнал заданий',
   'Allow notifications in your browser or device settings.':
     'Разреши уведомления в настройках браузера или устройства.',
   'Could not update push notifications.': 'Не удалось обновить настройки пушей.',

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { allowsRapportPenalty, rapportPoints, rapportScore, type Game } from './game'
 import { localizeMission, useLocale } from './locale'
+import { SettingToggle } from './SettingToggle'
 
 export function RapportPanel({
   game,
@@ -94,15 +95,12 @@ export function RapportPanel({
                   </div>
                 )
               })}
-              <label className="objective">
-                <input
-                  type="checkbox"
-                  checked={yours}
-                  disabled={!!pending}
-                  onChange={(event) => void save(id, event.target.checked)}
-                />
-                {t('Allow declines and missed deadlines to lower affinity')}
-              </label>
+              <SettingToggle
+                label={t('Allow declines and missed deadlines to lower affinity')}
+                checked={yours}
+                disabled={!!pending}
+                onChange={(event) => void save(id, event.target.checked)}
+              />
               <small>
                 {t(
                   yours && theirs

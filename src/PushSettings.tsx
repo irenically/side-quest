@@ -138,7 +138,10 @@ export function PushSettings() {
   return (
     <section className="push-settings">
       {ios && !standalone ? (
-        <p>{t('Add Side Quest to your home screen and open it there to enable push notifications.')}</p>
+        <>
+          <p>{t('Add Side Quest to your home screen and open it there to enable push notifications.')}</p>
+          <InstallGuide />
+        </>
       ) : state === undefined ? (
         <p role="status">{t('Checking notification support…')}</p>
       ) : loadError ? (
@@ -157,7 +160,14 @@ export function PushSettings() {
           </button>
         </div>
       ) : permission === 'denied' ? (
-        <p role="status">{t('Allow notifications in your browser or device settings.')}</p>
+        <div>
+          <p role="status">{t('Allow notifications in your browser or device settings.')}</p>
+          <GuideSteps steps={ios ? [
+            { icon: Smartphone, color: 'pink', text: t('Open Settings → Notifications → Side Quest and turn on Allow Notifications.') },
+          ] : [
+            { icon: BellRing, color: 'pink', text: t('In your browser, open site permissions for Side Quest and allow notifications. On Android, also check that notifications are allowed for your browser in system settings.') },
+          ]} />
+        </div>
       ) : !state?.publicKey || !permission ? (
         <p>{t('Push notifications are unavailable in this browser.')}</p>
       ) : (

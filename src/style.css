@@ -195,6 +195,7 @@ button:disabled {
   border-color: #a36a56;
 }
 .profile-name strong {
+  color: var(--text);
   font-size: 15px;
   display: block;
   line-height: 1;
@@ -305,7 +306,7 @@ button:disabled {
   font: 700 10px var(--tech);
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #b9a7bf;
+  color: var(--muted);
 }
 .eyebrow > span {
   background: #ff71a7;
@@ -480,8 +481,9 @@ button:disabled {
   border: 1px solid #4d485c;
   border-left: 2px solid var(--accent);
   border-radius: 6px;
-  max-width: calc(100% - 36px);
+  max-width: calc(100% - 84px);
 }
+.tracked > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
 .tracked-icon {
   display: grid;
   place-items: center;
@@ -543,6 +545,7 @@ button:disabled {
   justify-content: space-between;
 }
 .feed-header h2 {
+  color: var(--text);
   font: 800 italic 39px/0.95 var(--display);
   letter-spacing: 0.025em;
   margin: 6px 0;
@@ -615,6 +618,8 @@ button:disabled {
 }
 .mission-card {
   --accent: var(--pink);
+  box-sizing: border-box;
+  min-width: 0;
   width: 100%;
   min-height: 71px;
   display: flex;
@@ -650,6 +655,7 @@ button:disabled {
   gap: 2px;
   min-width: 0;
   flex: 1;
+  overflow-wrap: anywhere;
 }
 .mission-type {
   color: var(--accent);
@@ -767,9 +773,11 @@ button:disabled {
 }
 .page-tabs {
   overflow: auto;
+  scrollbar-width: thin;
   justify-content: flex-start;
 }
 .page-tabs button {
+  min-height: var(--sq-touch-target);
   flex: none;
 }
 .filters {
@@ -882,7 +890,7 @@ button:disabled {
   color: var(--muted);
   margin: 5px 0;
 }
-.check-list,
+.check-list { display: grid; }
 .weekdays {
   display: flex;
   gap: 10px;
@@ -933,6 +941,7 @@ input[type='checkbox'] {
 .contact-card strong,
 .achievement strong,
 .rep-summary strong {
+  color: var(--text);
   display: block;
   font: 700 23px/1 var(--display);
   text-transform: uppercase;
@@ -1306,7 +1315,7 @@ input[type='checkbox'] {
     padding: 23px 13px;
   }
   .page-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .scrim {
     place-items: end center;
@@ -1438,6 +1447,7 @@ input[type='checkbox'] {
 }
 
 .map-mode {
+  min-height: var(--sq-touch-target);
   align-items: center;
   background: #191624ed;
   border: 1px solid #57425f;
@@ -1938,8 +1948,11 @@ input[type='checkbox'] {
   padding: 6px;
 }
 
-.quick-kiss { color: var(--sq-relationship); border-color: color-mix(in srgb, var(--sq-relationship) 50%, var(--line)); }
-.quick-hug { color: var(--sq-crew); border-color: color-mix(in srgb, var(--sq-crew) 50%, var(--line)); }
+.quick-kiss { color: var(--pink); border-color: color-mix(in srgb, var(--pink) 50%, var(--line)); }
+.quick-hug {
+  color: var(--mui-palette-secondary-main);
+  border-color: color-mix(in srgb, var(--mui-palette-secondary-main) 50%, var(--line));
+}
 
 .achievement-gallery-header,
 .achievement-filters {
@@ -1972,6 +1985,7 @@ input[type='checkbox'] {
   list-style: none;
 }
 
+.achievement-medal { min-width: 0; overflow-wrap: anywhere; }
 .achievement-medal.earned {
   border-color: color-mix(in srgb, var(--medal) 56%, #302439);
 }
@@ -2049,7 +2063,7 @@ input[type='checkbox'] {
   color: var(--muted);
 }
 .rapport-card {
-  --accent: #ff78ad;
+  --accent: var(--pink);
   display: grid;
   gap: 12px;
 }
@@ -2575,6 +2589,8 @@ input[type='checkbox'] {
   background-image: linear-gradient(130deg, #964117 12%, #9e215b 85%);
 }
 .gameplay-quiet-hours {
+  box-sizing: border-box;
+  width: 100%;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
@@ -2589,20 +2605,24 @@ input[type='checkbox'] {
   color: var(--muted);
   font-size: 0.875rem;
 }
-.gameplay-quiet-hours input { width: 100%; }
+
 
 /* Shared form rhythm. Native selects retain the platform picker. */
 .mission-form input:not([type='checkbox']):not([type='file']),
+.mission-form textarea,
 .mission-form select,
 .settings-dialog-body select,
 .gameplay-quiet-hours input {
+  box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
   min-width: 0;
   min-height: 48px;
   font-size: 1rem;
 }
-.mission-form select, .settings-dialog-body select {
+select {
   box-sizing: border-box;
+  min-height: 48px;
   appearance: none;
   padding-inline-end: 36px;
   background-image:
@@ -2612,7 +2632,6 @@ input[type='checkbox'] {
   background-size: 5px 5px;
   background-repeat: no-repeat;
 }
-.mission-form textarea { width: 100%; font-size: 1rem; }
 .mission-form label, .gameplay-settings .options label { font-size: .875rem; }
 .mission-basics {
   display: grid;
@@ -2622,8 +2641,8 @@ input[type='checkbox'] {
 .mission-basics > label { min-width: 0; }
 .mission-basics .organizer-options { grid-column: 1 / -1; }
 .mission-affinity small { display: block; padding-block-end: 12px; }
-.mission-ideas > summary, .mission-form details > summary {
-  min-height: 32px;
+.mission-ideas > summary, .mission-form details > summary, .setup-guide > summary {
+  min-height: var(--sq-touch-target);
   align-content: center;
   color: var(--text);
 }
@@ -2691,3 +2710,16 @@ label.setting-toggle {
 .toggle-control:disabled { opacity: .5; cursor: default; }
 .toggle-control:focus-visible { outline: 2px solid var(--pink); outline-offset: 3px; }
 .push-preferences .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+.filters .setting-toggle,
+.achievement-filters .setting-toggle { gap: 10px; }
+.weekdays label {
+  box-sizing: border-box;
+  min-width: var(--sq-touch-target);
+  min-height: var(--sq-touch-target);
+  padding-inline: 6px;
+  cursor: pointer;
+}
+@media (max-width: 360px) {
+  .gameplay-quiet-hours { grid-template-columns: minmax(0, 1fr); }
+}

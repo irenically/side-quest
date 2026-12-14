@@ -304,10 +304,7 @@ export function MissionForm({
                 values.point &&
                 (!live || !values.private) &&
                 !(canOrganize && values.organize && values.surprise) && (
-                  <label className="objective">
-                    <input type="checkbox" {...register('saveLocation')} />
-                    {' ' + t('Save as a favorite location')}
-                  </label>
+                  <SettingToggle label={t('Save as a favorite location')} {...register('saveLocation')} />
                 )}
             </>
           )}
@@ -405,26 +402,14 @@ export function MissionForm({
             <textarea rows={2} placeholder={t('One objective per line')} {...register('objectives')} />
           </label>
           <div className="check-list">
-            <label>
-              <input type="checkbox" {...register('sequential')} />
-              {' ' + t('Complete objectives in order')}
-            </label>
+            <SettingToggle label={t('Complete objectives in order')} {...register('sequential')} />
             {values.assignee === 'me' && (
-              <label>
-                <input type="checkbox" {...register('private')} />
-                {' ' + t('Private mission')}
-              </label>
+              <SettingToggle label={t('Private mission')} {...register('private')} />
             )}
             {values.assignee === 'crew' && !(canOrganize && values.organize) && (
-              <label>
-                <input type="checkbox" {...register('shared')} />
-                {' ' + t('One player can complete this for the crew')}
-              </label>
+              <SettingToggle label={t('One player can complete this for the crew')} {...register('shared')} />
             )}
-            <label>
-              <input type="checkbox" {...register('notify')} />
-              {' ' + t('Announce this mission')}
-            </label>
+            <SettingToggle label={t('Announce this mission')} {...register('notify')} />
           </div>
         </div>
       </details>

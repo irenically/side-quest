@@ -3,6 +3,7 @@ import { Compass, Heart, LockKeyhole, PawPrint, Sparkles, Trophy, Users } from '
 import { achievementGroups, achievementProgress, type AchievementGroup, type Game } from './game'
 import { useLocale } from './locale'
 import { categoryTone } from './appearance'
+import { SettingToggle } from './SettingToggle'
 
 const groupStyle = {
   general: { label: 'General', icon: Trophy, color: 'var(--peach)' },
@@ -45,14 +46,11 @@ export function AchievementGallery({ game }: { game: Game }) {
             ))}
           </select>
         </label>
-        <label className="objective">
-          <input
-            type="checkbox"
-            checked={unlockedOnly}
-            onChange={(event) => setUnlockedOnly(event.target.checked)}
-          />
-          {t('Unlocked only')}
-        </label>
+        <SettingToggle
+          label={t('Unlocked only')}
+          checked={unlockedOnly}
+          onChange={(event) => setUnlockedOnly(event.target.checked)}
+        />
       </div>
       {displayed.length ? (
         <ul className="page-grid achievement-list">

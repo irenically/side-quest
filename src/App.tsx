@@ -940,9 +940,9 @@ export function App(
                 </h1>
                 <p>{t('Choose what feels right today.')}</p>
               </div>
-              <div className="page-tabs">
+              <div className="page-tabs" role="group" aria-label={t('Mission journal')}>
                 {['Available', 'Active', 'Incoming', 'Upcoming', 'Sent', 'Completed', 'Archived'].map((s) => (
-                  <button className={tab === s ? 'current' : ''} key={s} onClick={() => setTab(s)}>
+                  <button className={tab === s ? 'current' : ''} aria-pressed={tab === s} key={s} onClick={() => setTab(s)}>
                     {t(s)}
                   </button>
                 ))}
@@ -970,14 +970,11 @@ export function App(
                   <option value="home">{t('Home Base')}</option>
                   <option value="map">{t('On the map')}</option>
                 </select>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={repeatFilter}
-                    onChange={(e) => setRepeatFilter(e.target.checked)}
-                  />{' '}
-                  {t('Recurring only')}
-                </label>
+                <SettingToggle
+                  label={t('Recurring only')}
+                  checked={repeatFilter}
+                  onChange={(e) => setRepeatFilter(e.target.checked)}
+                />
               </div>
               <div className="page-grid">
                 {journal.map((m) => (
