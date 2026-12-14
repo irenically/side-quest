@@ -1447,7 +1447,6 @@ input[type='checkbox'] {
 }
 
 .map-mode {
-  min-height: var(--sq-touch-target);
   align-items: center;
   background: #191624ed;
   border: 1px solid #57425f;
