@@ -734,10 +734,7 @@ export function App(
             setBasePicking(false)
           }}
         >
-          <span className="brand-lockup">
-            <Wordmark />
-            <small>{t('LIFE IS BETTER IN CO-OP.')}</small>
-          </span>
+          <Wordmark variant="hud" />
         </NavLink>
         <div className="world-status">
           <span className="online-dot" />

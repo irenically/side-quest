@@ -99,13 +99,7 @@ button:disabled {
   height: auto;
   max-width: 100%;
 }
-.brand { --sq-logo-width: 76px; }
-.brand-lockup { display: grid; gap: 4px; }
-.brand small {
-  color: var(--muted);
-  font: 700 10px/1.1 var(--tech);
-  letter-spacing: 0.05em;
-}
+.brand { --sq-logo-width: 172px; }
 .world-status {
   gap: 9px;
   color: var(--muted);
@@ -1188,7 +1182,7 @@ input[type='checkbox'] {
   .brand {
     gap: 8px;
   }
-  .brand { --sq-logo-width: 66px; }
+  .brand { --sq-logo-width: clamp(132px, 40vw, 172px); }
   .top-actions {
     gap: 6px;
   }
