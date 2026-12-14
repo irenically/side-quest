@@ -1,3 +1,4 @@
+import { MenuItem, Select } from '@mui/material'
 import { Wordmark } from './Wordmark'
 import type { LithuanianHoliday } from './lithuanianCalendar'
 import type { Birthday, BirthdayEdit } from './birthdays'
@@ -105,14 +106,16 @@ function AccountScreen({
       >
         <header>
           <h1><Wordmark /></h1>
-          <select
-            aria-label={t('Language')}
+          <Select
+            className="account-language"
+            size="small"
+            inputProps={{ 'aria-label': t('Language') }}
             value={locale}
-            onChange={(e) => setLocale(e.target.value === 'ru' ? 'ru' : 'en')}
+            onChange={(e) => setLocale(e.target.value)}
           >
-            <option value="en">English</option>
-            <option value="ru">Русский</option>
-          </select>
+            <MenuItem value="en">English</MenuItem>
+            <MenuItem value="ru">Русский</MenuItem>
+          </Select>
           {cinematic && <p>{t('The city has plans of its own.')}</p>}
         </header>
         {children}

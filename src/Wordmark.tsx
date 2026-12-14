@@ -1,10 +1,7 @@
-import { Zap } from 'lucide-react'
+import approvedWordmark from './assets/login-wordmark.webp'
 
 export function Wordmark() {
   return (
-    <span className="sq-wordmark">
-      <span className="brand-mark" aria-hidden="true"><Zap size={21} fill="currentColor" /></span>
-      <span>SIDE <i>QUEST</i></span>
-    </span>
+    <img className="sq-wordmark" src={approvedWordmark} alt="Side Quest" width={800} height={488} />
   )
 }
