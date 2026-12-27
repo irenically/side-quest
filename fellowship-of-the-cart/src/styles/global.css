@@ -1,0 +1,950 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Lora:wght@400;500;600&display=swap");
+:root {
+  color-scheme: only light;
+  font-family: "DM Sans", system-ui, sans-serif;
+  color: #263e32;
+  background: #fdf5e3;
+  font-synthesis: none;
+  --green: #264b3b;
+  --muted: #647164;
+  --gold: #a18136;
+  --control-border: #718468;
+  --completed-text: #62705b;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  position: relative;
+  isolation: isolate;
+}
+::selection {
+  color: #173b28;
+  background: #dae4c8;
+}
+html {
+  scrollbar-color: #8a9c7c #fdf5e3;
+}
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+/* The valley belongs to the page, so it remains visible beside the list. */
+body::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: clamp(340px, 30vw, 460px);
+  pointer-events: none;
+  background-image:
+    linear-gradient(
+      to bottom,
+      rgba(253, 245, 227, 0.3) 0%,
+      rgba(253, 245, 227, 0.12) 45%,
+      rgba(253, 245, 227, 0.6) 75%,
+      #fdf5e3 100%
+    ),
+    url("/assets/Misty Fantasy Valley with Castle Ruins.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+:focus-visible {
+  outline: 3px solid #aa8534;
+  outline-offset: 3px;
+}
+main {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 12px 20px 0;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.brand {
+  text-align: center;
+  padding: 0 0 28px;
+}
+.brand .tagline {
+  margin-bottom: 0;
+}
+.crest {
+  margin: 0 auto;
+  width: min(320px, 80%);
+  height: 64px;
+  overflow: hidden;
+}
+.crest img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: auto;
+}
+h1,
+h2,
+h3 {
+  font-family: Lora, Georgia, serif;
+}
+h1 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 1.2vw, 16px);
+  font-weight: 500;
+  font-size: clamp(34px, 4vw, 48px);
+  letter-spacing: -0.03em;
+  margin: 6px 0 4px;
+  line-height: 1.15;
+}
+.brand h1::before,
+.brand h1::after {
+  content: "";
+  flex: 0 0 clamp(32px, 9vw, 100px);
+  height: 56px;
+  /* Show only the left branch of the cart ornament; mirror it on the right. */
+  background: url("/assets/Golden Cart and Olive Branch Ornament.png") left
+    center / 260% auto no-repeat;
+  image-rendering: auto;
+  pointer-events: none;
+}
+.brand h1::after {
+  transform: scaleX(-1);
+}
+.brand h1 > span {
+  min-width: 0;
+}
+h2 {
+  font-size: 29px;
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.tagline {
+  font-family: Lora, Georgia, serif;
+  font-style: italic;
+  color: var(--muted);
+  font-size: 16px;
+  margin: 0 0 32px;
+}
+.mobile-break {
+  display: none;
+}
+.quest {
+  background: rgba(255, 253, 247, 0.96);
+  border: 1px solid #d8cbaa;
+  border-radius: 15px;
+  padding: 20px;
+  box-shadow: 0 8px 35px #32482b0c;
+}
+.quest-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  gap: 12px;
+}
+.shopping-progress {
+  flex: 0 1 240px;
+  min-width: 190px;
+  font-variant-numeric: tabular-nums;
+}
+.household-page-header {
+  background: #fdf5e3;
+  border-bottom: 1px solid #dedfd3;
+}
+.household-header-inner {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 8px max(20px, env(safe-area-inset-right, 0px)) 8px
+    max(20px, env(safe-area-inset-left, 0px));
+}
+.household-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.household-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.household-signout.MuiButton-root {
+  gap: 6px;
+}
+@media (max-width: 600px) {
+  .household-header-row {
+    gap: 8px;
+  }
+  .household-header-actions {
+    gap: 4px;
+  }
+  .household-signout-label {
+    display: none;
+  }
+  .household-signout.MuiButton-root {
+    min-width: 44px;
+    padding: 8px;
+  }
+}
+.household-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.household-name {
+  font-family: Lora, Georgia, serif;
+  font-size: 18px;
+  flex: 1 1 140px;
+  min-width: 0;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.household-identity {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.household-identity .household-name {
+  display: block;
+}
+.household-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin: 24px 0 16px;
+}
+.household-auth-form > button {
+  align-self: flex-start;
+  padding-inline: 20px;
+}
+.household-auth-error {
+  margin-top: 16px;
+}
+.household-invite {
+  border-top: 1px solid #dedfd3;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.household-invite h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 400;
+}
+.household-invite > .MuiTextField-root,
+.household-invite > .household-toolbar {
+  margin-top: 12px;
+}
+.household-hint {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.household-setup {
+  max-width: 680px;
+  margin: 0 auto 24px;
+}
+.household-intro {
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 8px 0 24px;
+}
+.household-opening {
+  padding-block: 12px;
+}
+.household-guide {
+  margin-top: 8px;
+  border-top: 1px solid #dedfd3;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.household-guide summary {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  line-height: 20px;
+  color: var(--green);
+  cursor: pointer;
+  list-style: none;
+}
+.household-guide summary::-webkit-details-marker {
+  display: none;
+}
+.household-guide summary:hover {
+  color: #173b28;
+  background: #edf0e5;
+}
+.household-guide summary:focus-visible {
+  outline: 3px solid #aa8534;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.household-guide summary svg {
+  flex-shrink: 0;
+}
+.household-guide-chevron {
+  margin-left: auto;
+}
+.household-guide[open] .household-guide-chevron {
+  transform: rotate(180deg);
+}
+.household-guide-steps {
+  display: grid;
+  gap: 20px;
+  margin: 12px 0 16px;
+  padding-left: 24px;
+}
+.household-guide-steps li {
+  position: relative;
+  padding-left: 32px;
+}
+.household-guide-steps li::marker {
+  color: var(--green);
+  font-weight: 600;
+}
+.household-guide-steps li > svg {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  color: var(--green);
+}
+.household-guide-steps h3 {
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.household-guide-steps p {
+  max-width: 65ch;
+  margin: 0 0 8px;
+}
+.household-guide-note {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+.realm-whisper {
+  box-sizing: border-box;
+  max-width: 960px;
+  min-height: 88px;
+  margin: 16px auto 24px;
+  padding: 14px 20px;
+  border: 1px solid #ded2b4;
+  border-radius: 8px;
+  background: #f1ecdd;
+  text-align: center;
+}
+.realm-whisper-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #806629;
+  font-size: 10px;
+  line-height: 18px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.realm-whisper-label img {
+  flex-shrink: 0;
+  object-fit: contain;
+}
+.realm-whisper-label img:last-child {
+  transform: scaleX(-1);
+}
+.realm-whisper blockquote {
+  max-width: 70ch;
+  margin: 10px auto 0;
+  color: #4c6045;
+  font-size: 13px;
+  line-height: 1.7;
+  font-style: italic;
+  text-wrap: pretty;
+}
+@media (max-width: 480px) {
+  .realm-whisper {
+    min-height: 132px;
+    padding-inline: 16px;
+  }
+}
+.add-form {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+.add-field {
+  flex: 1;
+  min-width: 0;
+}
+.add-field .MuiOutlinedInput-root {
+  border-radius: 8px;
+  background: #f9f9f2;
+}
+.add-form input {
+  min-width: 0;
+  height: 54px;
+  box-sizing: border-box;
+  background-image: url("/assets/Watercolor Three-Leaf Botanical Sprig.png");
+  background-repeat: no-repeat;
+  background-position: 14px center;
+  background-size: 28px auto;
+  padding-left: 50px;
+  border-radius: 8px;
+}
+.add-form button {
+  margin-top: 3px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 8px;
+}
+.add-form button svg {
+  width: 23px;
+  height: 23px;
+}
+.add-form input[readonly] {
+  color: var(--muted);
+  cursor: progress;
+}
+.progress-copy {
+  font-family: Lora, Georgia, serif;
+  font-size: 13px;
+  color: #354333;
+  margin: 0 0 8px;
+}
+.item-group {
+  margin-top: 12px;
+}
+.group-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  background: #edf0e7;
+  border-radius: 10px;
+  padding: 4px 8px;
+  margin-bottom: 4px;
+}
+.item-group .group-toolbar .group-heading {
+  flex: 1 1 180px;
+  padding: 0 2px;
+  margin: 0;
+}
+.group-toolbar .clear-gathered {
+  flex-shrink: 0;
+  min-height: 32px;
+  background: #edf0e7;
+  border-color: #718468;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.group-toolbar .clear-gathered .MuiButton-startIcon {
+  margin-right: 5px;
+  margin-left: 0;
+}
+.group-toolbar .clear-gathered svg {
+  width: 15px;
+  height: 15px;
+}
+.group-toolbar .clear-gathered:hover {
+  background: #e1e8d8;
+  border-color: var(--green);
+}
+.item-group .group-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #edf0e7;
+  padding: 4px 10px;
+  border-radius: 10px;
+  min-height: 36px;
+  margin: 0 0 4px;
+  font-family: Lora, Georgia, serif;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: var(--green);
+}
+.botanical-sprig {
+  width: 24px;
+  height: 28px;
+  object-fit: contain;
+  flex-shrink: 0;
+  image-rendering: auto;
+}
+.botanical-divider {
+  width: min(360px, 85%);
+  height: 32px;
+  margin: 8px auto;
+  background: url("/assets/Watercolor Leaf Sprig Divider.png") center / 100%
+    auto no-repeat;
+  pointer-events: none;
+}
+ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid #eeeee5;
+  min-width: 0;
+}
+.check-target {
+  flex: 0 0 44px;
+}
+.checkbox-mark {
+  display: block;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1.5px solid var(--control-border);
+  border-radius: 6px;
+  color: var(--control-border);
+  cursor: pointer;
+  margin: 0;
+}
+.check-target.Mui-checked .checkbox-mark {
+  background: var(--green);
+  border-color: var(--green);
+  color: #ffffff;
+}
+.checkbox-mark::after {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 12px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin: 5px auto 0;
+}
+@media (hover: hover) {
+  .check-target:not(.Mui-disabled):hover .checkbox-mark {
+    border-color: #507b3f;
+    color: #507b3f;
+    background: #edf3e5;
+  }
+  .check-target.Mui-checked:not(.Mui-disabled):hover .checkbox-mark {
+    background: #3f7045;
+    border-color: #6c9654;
+    color: #ffffff;
+  }
+}
+.item-title {
+  background: none;
+  color: inherit;
+  padding: 3px 0;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-weight: 500;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.item-quantity {
+  background: transparent;
+  padding: 0 4px;
+  font-weight: 500;
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.item-details {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.icon-button {
+  flex-shrink: 0;
+}
+.row-actions .mobile-more {
+  display: none;
+}
+.purchased .item-quantity {
+  color: var(--completed-text);
+}
+.purchased .item-title > span {
+  text-decoration: line-through;
+  color: var(--completed-text);
+}
+.delete:not(:disabled):hover {
+  color: #8a2e22;
+  background: #f7e9e1;
+}
+.delete {
+  color: #9c4d3e;
+}
+.editor {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px 100px auto;
+  gap: 8px;
+  align-items: center;
+}
+.editor .MuiFormControl-root,
+.editor .MuiInputBase-root {
+  min-width: 0;
+}
+.editor .error {
+  grid-column: 1/-1;
+}
+.edit-actions {
+  display: flex;
+  gap: 8px;
+}
+.editor input,
+.editor select {
+  min-width: 0;
+  scroll-margin-block: 20px;
+}
+.MuiAlert-root {
+  overflow-wrap: anywhere;
+}
+.empty {
+  text-align: center;
+  padding: 24px 8px;
+  color: var(--muted);
+}
+.empty-list {
+  padding: 12px 8px 8px;
+}
+.empty-emblem {
+  display: block;
+  width: min(200px, 65%);
+  height: auto;
+  margin: 0 auto 8px;
+  image-rendering: auto;
+}
+.empty-list h3 {
+  font-size: clamp(22px, 3.5vw, 30px);
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--green);
+  margin: 0 0 8px;
+}
+.empty-list h3 span {
+  display: block;
+}
+.empty-list p {
+  font-family: Lora, Georgia, serif;
+  font-size: clamp(13px, 2vw, 16px);
+  line-height: 1.6;
+  margin: 0;
+}
+.empty-list .botanical-divider {
+  width: min(220px, 70%);
+  margin: 12px auto 0;
+}
+.list-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.all-done {
+  font-family: Lora, Georgia, serif;
+  text-align: center;
+  color: var(--green);
+  font-size: 14px;
+  margin: 12px 0 0;
+}
+.page-footer {
+  margin-top: auto;
+  padding: 0 20px;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: transparent;
+  color: #344d3b;
+  font-family: Lora, Georgia, serif;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.footer-content {
+  max-width: 952px;
+  margin: 0 auto;
+  padding: 10px 0;
+  border-top: 1px solid #b7a66d;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.footer-content p {
+  margin: 0;
+}
+.footer-content nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.footer-content a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--green);
+  text-decoration: underline;
+  text-decoration-color: #a89455;
+  text-underline-offset: 5px;
+}
+.footer-content a:hover {
+  color: #65551f;
+  text-decoration-color: currentColor;
+}
+.github-link {
+  justify-content: center;
+  min-width: 44px;
+}
+.github-icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  mask: url("/assets/GitHub_Invertocat_Black.svg") center / contain no-repeat;
+}
+.footer-note {
+  font-style: italic;
+  text-align: right;
+}
+@media (max-width: 760px) {
+  .footer-content {
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+  }
+  .footer-note {
+    text-align: center;
+  }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 760px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr) 44px 64px auto;
+    gap: 4px;
+  }
+  .editor .edit-name,
+  .editor .edit-actions {
+    grid-column: auto;
+  }
+  .item:has(.editor) > .check-target {
+    display: none;
+  }
+  .editor .edit-actions {
+    gap: 0;
+  }
+  .editor .edit-actions button {
+    width: 32px;
+    height: 44px;
+    padding: 7px;
+  }
+  .editor input {
+    padding-inline: 6px;
+  }
+  .editor select {
+    padding-left: 6px;
+    padding-right: 22px;
+  }
+}
+@media (max-width: 600px) {
+  body::before {
+    height: 380px;
+    background-position:
+      center,
+      25% center;
+  }
+  main {
+    padding: 8px max(12px, env(safe-area-inset-right, 0px)) 0
+      max(12px, env(safe-area-inset-left, 0px));
+  }
+  .brand {
+    padding-bottom: 20px;
+  }
+  .quest {
+    padding: 16px 12px;
+  }
+  h1 {
+    font-size: clamp(24px, 6vw, 31px);
+    line-height: 1.25;
+  }
+  .brand h1::before,
+  .brand h1::after {
+    flex-basis: 36px;
+    height: 44px;
+  }
+  .mobile-break {
+    display: initial;
+  }
+  .crest {
+    width: min(220px, 75%);
+    height: 46px;
+    margin-bottom: 0;
+  }
+  .quest-header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  h2 {
+    font-size: 25px;
+  }
+  .shopping-progress {
+    flex: auto;
+    min-width: 0;
+  }
+  .add-form button {
+    padding: 0;
+  }
+  .add-form input {
+    font-size: 16px;
+    height: 48px;
+    padding-left: 42px;
+    background-size: 23px auto;
+    background-position: 12px center;
+  }
+  .add-form button {
+    margin-top: 0;
+  }
+  .list-footer {
+    flex-wrap: wrap;
+  }
+  .list-footer > span {
+    max-width: 145px;
+  }
+  .item {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    column-gap: 4px;
+    row-gap: 0;
+  }
+  .check-target {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .item-title {
+    grid-column: 2;
+    grid-row: 1;
+    line-height: 1.45;
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .item-details {
+    grid-column: 3;
+    grid-row: 1;
+    gap: 4px;
+  }
+  .item-quantity {
+    margin: 0;
+    padding: 0;
+    font-size: 14px;
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .row-actions {
+    margin-left: auto;
+    gap: 0;
+  }
+  .row-actions .desktop-row-action {
+    display: none;
+  }
+  .row-actions .mobile-more {
+    display: inline-flex;
+  }
+  .editor {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    grid-template-columns: minmax(0, 1fr) 44px 64px auto;
+    gap: 4px;
+  }
+  .editor input,
+  .editor select {
+    font-size: 16px;
+  }
+}
+@media (hover: none) {
+  .MuiButtonBase-root:not(.Mui-disabled):active {
+    opacity: 0.75;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
+  .crest,
+  .brand h1::before,
+  .brand h1::after,
+  .mobile-break {
+    display: none;
+  }
+  .brand {
+    padding-bottom: 14px;
+  }
+  h1 {
+    font-size: 24px;
+    margin-top: 0;
+  }
+  .tagline {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}

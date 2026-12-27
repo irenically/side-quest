@@ -21,6 +21,7 @@ import {
   MapPin,
   Plus,
   Settings2,
+  ShoppingCart,
   Sparkles,
   Target,
   Trophy,
@@ -1774,6 +1775,9 @@ export function App(
                     {t(other?.name ?? '')}
                   </button>
                 )}
+                <a className="settings-entry button" href={import.meta.env.BASE_URL + 'fellowship-of-the-cart/'}>
+                  <ShoppingCart size={18} /> {t('Shopping list')} <ChevronRight size={17} />
+                </a>
                 <AppearanceSetting />
                 <details className="gameplay-settings" open={!live || undefined}>
                   <summary>{t('GAME OPTIONS')}</summary>
