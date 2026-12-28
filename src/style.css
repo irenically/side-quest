@@ -35,6 +35,9 @@
 * {
   box-sizing: border-box;
 }
+html {
+  background: var(--mui-palette-background-default, #131018);
+}
 body {
   margin: 0;
 }
