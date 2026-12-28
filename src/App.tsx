@@ -1142,6 +1142,7 @@ export function App(
                   { path: '/profile/crew', label: 'Crew', icon: Users },
                   ...(live ? [{ path: '/profile/dates', label: 'Important dates', icon: CalendarDays }] : []),
                   { path: '/profile/settings', label: 'Settings', icon: Settings2 },
+                  { path: '/profile/help', label: 'Help', icon: BookOpen },
                 ].map(({ path, label, icon: Icon }) => (
                   <Link key={path} to={path} aria-current={profilePath === path ? 'page' : undefined}>
                     <Icon size={16} aria-hidden="true" /> {t(label)}
@@ -1244,14 +1245,13 @@ export function App(
                   </>
                 )}
               </section>
-              <div className="profile-page-links">
-                <Link className="button" to="/profile/help"><BookOpen size={18} aria-hidden="true" /> {t('Help')}</Link>
-                {!live && other && (
+              {!live && other && (
+                <div className="profile-page-links">
                   <button className="button" type="button" onClick={switchPlayer}>
                     <ArrowDownUp size={16} aria-hidden="true" /> {t('Switch to')} {t(other.name)}
                   </button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           )}
           {profilePath === '/profile/edit' && (
