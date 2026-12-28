@@ -410,6 +410,12 @@ export const russian: Readonly<Record<string, string>> = {
     'Открой «Настройки» → «Уведомления» → Side Quest и включи «Допуск уведомлений».',
   'In your browser, open site permissions for Side Quest and allow notifications. On Android, also check that notifications are allowed for your browser in system settings.':
     'В браузере открой разрешения сайта Side Quest и разреши уведомления. На Android также проверь, что уведомления для браузера разрешены в системных настройках.',
+  'Help': 'Помощь',
+  'Settings sections': 'Разделы настроек',
+  'Back': 'Назад',
+  'Game': 'Игра',
+  'Account': 'Аккаунт',
+  'In-game quiet hours': 'Тихие часы для игровых оповещений',
   'Shopping list': 'Список покупок',
   'Mission journal': 'Журнал заданий',
   'Allow notifications in your browser or device settings.':

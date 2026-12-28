@@ -468,10 +468,8 @@ button:disabled {
   font-size: 11px;
 }
 .tracked {
-  position: absolute;
-  left: 16px;
-  bottom: 17px;
-  z-index: 3;
+  flex: none;
+  margin-block: 4px;
   display: flex;
   gap: 11px;
   align-items: center;
@@ -481,7 +479,6 @@ button:disabled {
   border: 1px solid #4d485c;
   border-left: 2px solid var(--accent);
   border-radius: 6px;
-  max-width: calc(100% - 84px);
 }
 .tracked > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
 .tracked-icon {
@@ -1261,8 +1258,6 @@ input[type='checkbox'] {
     font-size: 6px;
   }
   .tracked {
-    left: 9px;
-    bottom: 64px;
     padding: 8px;
   }
   .tracked-icon {
@@ -1273,7 +1268,10 @@ input[type='checkbox'] {
     font-size: 18px;
   }
   .tracked i {
-    font-size: 10px;
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .tracked > svg {
     width: 13px;
@@ -2721,4 +2719,97 @@ label.setting-toggle {
 }
 @media (max-width: 360px) {
   .gameplay-quiet-hours { grid-template-columns: minmax(0, 1fr); }
+}
+
+.profile-overview {
+  align-items: center;
+  padding: 16px;
+}
+.profile-overview .avatar {
+  width: 52px;
+  height: 52px;
+}
+.profile-overview progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--pink);
+}
+.profile-overview progress::-webkit-progress-bar { background: var(--ink); }
+.profile-overview progress::-webkit-progress-value { background: var(--sq-sunset); }
+.profile-overview progress::-moz-progress-bar { background: var(--sq-sunset); }
+.profile-edit-action {
+  justify-self: start;
+}
+.settings-sections {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.settings-sections .button {
+  justify-content: center;
+  text-align: center;
+  padding-inline: 5px;
+  overflow-wrap: anywhere;
+}
+.settings-sections .button[aria-pressed='true'] {
+  color: var(--pink);
+  border-color: var(--pink);
+  background: var(--sq-raised);
+}
+.account-management-inline .dialog-actions {
+  margin-top: 0;
+}
+@media (min-width: 701px) {
+  .world:not(:has(.picking)) .world-body {
+    max-height: 62dvh;
+  }
+}
+@media (max-width: 700px) {
+  .world:not(:has(.picking)) .world-body {
+    height: clamp(310px, 42dvh, 370px);
+  }
+  .map-frame:not(.expanded, .picking) .map-tools {
+    top: auto;
+    bottom: 18px;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+  }
+  .map-frame:not(.expanded, .picking) .map-tools > div {
+    display: flex;
+  }
+  .map-frame:not(.expanded, .picking) .map-tools button {
+    width: clamp(37px, 11vw, 44px);
+  }
+  .map-frame:not(.expanded, .picking) .map-tools div button:first-child {
+    border-radius: 5px 0 0 5px;
+  }
+  .map-frame:not(.expanded, .picking) .map-tools div button:last-child {
+    border-top: 1px solid #4c425b;
+    border-left: 0;
+    border-radius: 0 5px 5px 0;
+  }
+  .map-frame:not(.expanded, .picking) .map-legend {
+    bottom: 68px;
+  }
+}
+@media (max-width: 700px) {
+  .profile-scrim .settings-dialog {
+    height: auto;
+    max-height: 85dvh;
+    border-radius: 12px 12px 0 0;
+    border-top: 1px solid var(--line);
+  }
+  .profile-scrim .settings-dialog-header {
+    padding-top: 12px;
+  }
 }

@@ -8,7 +8,8 @@ import {
   ArrowUpRight,
   Bell,
   CalendarDays,
-  ChevronDown,
+  BookOpen,
+  Pencil,
   ChevronRight,
   CircleCheck,
   Clock3,
@@ -93,8 +94,6 @@ const nav = [
   { path: '/', label: 'World', icon: MapIcon },
   { path: '/missions', label: 'Missions', icon: List },
   { path: '/new', label: 'New Mission', icon: Plus },
-  { path: '/crew', label: 'Crew', icon: Users },
-  { path: '/reputation', label: 'Reputation', icon: Trophy },
 ]
 const emptyDraft = {
   title: '',
@@ -176,6 +175,7 @@ function Modal({
   onClose,
   extra = '',
   settingsLayout = false,
+  view,
   onBack,
 }: {
   children: ReactNode
@@ -183,6 +183,7 @@ function Modal({
   onClose: () => void
   extra?: string
   settingsLayout?: boolean
+  view?: string
   onBack?: () => void
 }) {
   const { t } = useLocale()
@@ -220,6 +221,9 @@ function Modal({
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus()
     }
   }, [])
+  useEffect(() => {
+    if (view) dialog.current?.querySelector('header button')?.focus()
+  }, [view])
   return (
     <motion.div
       className={'scrim ' + extra + (settingsLayout ? ' settings-scrim' : '')}
@@ -251,7 +255,7 @@ function Modal({
                 <X size={20} />
               </button>
             </header>
-            <div className="settings-dialog-body">{children}</div>
+            <div key={view} className="settings-dialog-body">{children}</div>
           </>
         ) : (
           <>
@@ -311,8 +315,9 @@ export function App(
     if (url.pathname === '/crew') pageBody.current?.scrollTo({ top: 0 })
   }, [url.pathname, crewView])
   const [panel, setPanel] = useState<
-    'settings' | 'home' | 'inbox' | 'contacts' | 'profile' | 'pet' | 'edit-pet' | 'push'
+    'settings' | 'home' | 'inbox' | 'contacts' | 'profile' | 'edit-profile' | 'help' | 'pet' | 'edit-pet'
   >()
+  const [settingsSection, setSettingsSection] = useState<'game' | 'notifications' | 'account'>('game')
   const [contact, setContact] = useState('boss')
   const [feed, setFeed] = useState<'available' | 'upcoming'>('available')
   const [tab, setTab] = useState('Available')
@@ -754,17 +759,19 @@ export function App(
             <Bell size={19} />
             {incoming.length > 0 && <b />}
           </button>
-          <button
-            className="icon-button settings-button"
-            aria-label={t('Settings')}
-            onClick={() => setPanel('settings')}
-          >
-            <Settings2 size={18} />
-          </button>
+          {!live && (
+            <button
+              className="icon-button settings-button"
+              aria-label={t('Settings')}
+              onClick={() => setPanel('settings')}
+            >
+              <Settings2 size={18} />
+            </button>
+          )}
           <button
             className="profile"
-            onClick={() => setPanel(live ? 'profile' : 'settings')}
-            aria-label={t(live ? 'My profile' : 'Player settings and switch player')}
+            onClick={() => setPanel('profile')}
+            aria-label={t('My profile')}
           >
             {avatarFor(player.id)}
             <span className="profile-name">
@@ -777,7 +784,6 @@ export function App(
                 </span>
               </small>
             </span>
-            <ChevronDown size={14} />
           </button>
         </div>
       </header>
@@ -816,21 +822,6 @@ export function App(
                 navigate('/new')
               }}
             />
-            {!picking && tracked && (
-              <button className="tracked" style={tint(tracked.category)} onClick={() => open(tracked)}>
-                <span className="tracked-icon">
-                  <Target size={22} />
-                </span>
-                <span>
-                  <small>{t('TRACKED OBJECTIVE')}</small>
-                  <strong>{tracked.title}</strong>
-                  <i>
-                    {tracked.objectives?.find((o) => !o.checked)?.title || tracked.description.split('.')[0]}
-                  </i>
-                </span>
-                <ArrowUpRight size={17} />
-              </button>
-            )}
             {basePicking && (
               <div className="base-picker-actions">
                 <button
@@ -910,6 +901,21 @@ export function App(
                   <b>{upcoming.length}</b>
                 </button>
               </div>
+              {tracked && (
+                <button className="tracked" style={tint(tracked.category)} onClick={() => open(tracked)}>
+                  <span className="tracked-icon">
+                    <Target size={22} />
+                  </span>
+                  <span>
+                    <small>{t('TRACKED OBJECTIVE')}</small>
+                    <strong>{tracked.title}</strong>
+                    <i>
+                      {tracked.objectives?.find((o) => !o.checked)?.title || tracked.description.split('.')[0]}
+                    </i>
+                  </span>
+                  <ArrowUpRight size={17} />
+                </button>
+              )}
               <div className="feed-list">
                 {(feed === 'available' ? available : upcoming).slice(0, 5).map((m) => (
                   <MissionCard key={m.id} m={m} now={now} onClick={() => open(m)} />
@@ -1587,9 +1593,13 @@ export function App(
         )}
         {panel && (
           <Modal
-            key={panel}
-            settingsLayout={panel === 'settings' || panel === 'profile' || panel === 'push'}
-            onBack={panel === 'push' ? () => setPanel('settings') : undefined}
+            key="panel"
+            view={panel}
+            extra={panel === 'profile' ? 'profile-scrim' : undefined}
+            settingsLayout={panel === 'settings' || panel === 'profile' || panel === 'edit-profile' || panel === 'help'}
+            onBack={panel === 'settings' || panel === 'edit-profile' || panel === 'help'
+              ? () => setPanel('profile')
+              : undefined}
             title={
               panel === 'inbox'
                 ? t('Incoming missions')
@@ -1604,9 +1614,11 @@ export function App(
                             ? 'Add NPC contact'
                             : panel === 'edit-pet'
                               ? 'Edit NPC contact'
-                              : panel === 'push'
-                                ? 'Push notifications'
-                                : 'Settings',
+                              : panel === 'edit-profile'
+                                ? 'Edit profile'
+                                : panel === 'help'
+                                  ? 'Help'
+                                  : 'Settings',
                       )
             }
             onClose={() => setPanel(undefined)}
@@ -1737,108 +1749,139 @@ export function App(
                 />
               </>
             )}
-            {panel === 'profile' && live && ownProfile && (
+            {panel === 'profile' && (
               <>
-                <ProfileEditor
-                  player={ownProfile}
-                  save={live.saveProfile}
-                  onSaved={() => {
-                    setPanel(undefined)
-                    setToast(t('Profile saved'))
-                  }}
-                />
-                <button className="settings-entry button" type="button" onClick={() => setPanel('settings')}>
-                  <Settings2 size={18} /> {t('Settings')} <ChevronRight size={17} />
-                </button>
-              </>
-            )}
-            {panel === 'push' && live && <PushSettings />}
-            {panel === 'settings' && (
-              <>
-                {live ? (
-                  <nav className="settings-menu" aria-label={t('Settings')}>
-                    <button className="settings-entry button" type="button" onClick={() => setPanel('push')}>
-                      <Bell size={18} /> {t('Push notifications')} <ChevronRight size={17} />
-                    </button>
-                    <button
-                      className="settings-entry button"
-                      type="button"
-                      onClick={() => setPanel('profile')}
-                    >
-                      <Users size={18} /> {t('Edit profile')} <ChevronRight size={17} />
-                    </button>
-                  </nav>
-                ) : (
-                  <button className="button" onClick={switchPlayer}>
-                    <ArrowDownUp size={16} />
-                    {' ' + t('Switch to') + ' '}
-                    {t(other?.name ?? '')}
+                <div className="profile-overview rep-summary">
+                  {avatarFor(player.id)}
+                  <div>
+                    <strong>{displayName(player.name)}</strong>
+                    <small>{t('LEVEL')} {level} · {xp} XP</small>
+                    <progress aria-label={t('XP to next level')} value={xp % 250} max={250} />
+                  </div>
+                </div>
+                {live && ownProfile && (
+                  <button className="button profile-edit-action" type="button" onClick={() => setPanel('edit-profile')}>
+                    <Pencil size={16} aria-hidden="true" /> {t('Edit profile')}
                   </button>
                 )}
-                <a className="settings-entry button" href={import.meta.env.BASE_URL + 'fellowship-of-the-cart/'}>
-                  <ShoppingCart size={18} /> {t('Shopping list')} <ChevronRight size={17} />
-                </a>
-                <AppearanceSetting />
-                <details className="gameplay-settings" open={!live || undefined}>
-                  <summary>{t('GAME OPTIONS')}</summary>
-                  <div className="options">
-                    <label>
-                      {t('Language')}
-                      <select
-                        value={locale}
-                        onChange={(e) => setLocale(e.target.value === 'ru' ? 'ru' : 'en')}
-                      >
-                        <option value="en">English</option>
-                        <option value="ru">Русский</option>
-                      </select>
-                    </label>
-                    <div className="setting-list">
-                      {([
-                        ['sound', 'Sound effects'],
-                        ['vibration', 'Vibration'],
-                        ['announcements', 'Mission announcements'],
-                        ['random', 'Optional world events'],
-                        ['paused', 'Pause optional gameplay'],
-                      ] as const).map(([key, label]) => (
-                        <SettingToggle key={key} label={t(label)}
-                          checked={key === 'random' ? surprisesEnabled(game) : (game.settings[key] ?? true)}
-                          onChange={(e) => pref(key, e.target.checked)} />
-                      ))}
-                    </div>
-                    <label>
-                      {t('Animation intensity')}
-                      <select
-                        value={game.settings.intensity}
-                        onChange={(e) => pref('intensity', e.target.value as 'low' | 'full')}
-                      >
-                        <option value="full">{t('Cinematic')}</option>
-                        <option value="low">{t('Compact')}</option>
-                      </select>
-                    </label>
-                    <fieldset className="gameplay-quiet-hours">
-                      <legend>{t('Quiet hours')}</legend>
-                      <label>
-                        {t('Quiet hours start')}
-                        <input type="time" value={game.settings.quietFrom}
-                          onChange={(e) => pref('quietFrom', e.target.value)} />
-                      </label>
-                      <label>
-                        {t('Quiet hours end')}
-                        <input type="time" value={game.settings.quietTo}
-                          onChange={(e) => pref('quietTo', e.target.value)} />
-                      </label>
-                    </fieldset>
-                  </div>
-                </details>
-                <SetupGuide demo={!live} />
-                {live && <AccountSettings onSignOut={live.signOut} onLeave={live.leaveCrew} />}
-                {live && (
-                  <button
-                    className="button"
-                    onClick={() => void live.signOut().catch(() => setToast(t('Could not sign out.')))}
-                  >
-                    {t('Sign out')}
+                <nav className="settings-menu" aria-label={t('My profile')}>
+                  <Link className="settings-entry button" to="/crew" onClick={() => setPanel(undefined)}>
+                    <Users size={18} aria-hidden="true" /> {t('Crew')} <ChevronRight size={17} aria-hidden="true" />
+                  </Link>
+                  <Link className="settings-entry button" to="/reputation" onClick={() => setPanel(undefined)}>
+                    <Trophy size={18} aria-hidden="true" /> {t('Reputation')} <ChevronRight size={17} aria-hidden="true" />
+                  </Link>
+                  <a className="settings-entry button" href={import.meta.env.BASE_URL + 'fellowship-of-the-cart/'}>
+                    <ShoppingCart size={18} aria-hidden="true" /> {t('Shopping list')} <ChevronRight size={17} aria-hidden="true" />
+                  </a>
+                  <button className="settings-entry button" type="button" onClick={() => {
+                    setSettingsSection('game')
+                    setPanel('settings')
+                  }}>
+                    <Settings2 size={18} aria-hidden="true" /> {t('Settings')} <ChevronRight size={17} aria-hidden="true" />
                   </button>
+                  <button className="settings-entry button" type="button" onClick={() => setPanel('help')}>
+                    <BookOpen size={18} aria-hidden="true" /> {t('Help')} <ChevronRight size={17} aria-hidden="true" />
+                  </button>
+                </nav>
+                {!live && other && (
+                  <button className="button" onClick={switchPlayer}>
+                    <ArrowDownUp size={16} aria-hidden="true" /> {t('Switch to')} {t(other.name)}
+                  </button>
+                )}
+              </>
+            )}
+            {panel === 'edit-profile' && live && ownProfile && (
+              <ProfileEditor
+                player={ownProfile}
+                save={live.saveProfile}
+                onSaved={() => {
+                  setPanel('profile')
+                  setToast(t('Profile saved'))
+                }}
+              />
+            )}
+            {panel === 'help' && <SetupGuide demo={!live} />}
+            {panel === 'settings' && (
+              <>
+                {live && (
+                  <div className="settings-sections" role="group" aria-label={t('Settings sections')}>
+                    {([
+                      ['game', 'Game'],
+                      ['notifications', 'Push notifications'],
+                      ['account', 'Account'],
+                    ] as const).map(([section, label]) => (
+                      <button key={section} type="button" className="button"
+                        aria-pressed={settingsSection === section}
+                        onClick={() => setSettingsSection(section)}>
+                        {t(label)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {settingsSection === 'game' && (
+                  <>
+                    <AppearanceSetting />
+                    <section className="gameplay-settings" aria-label={t('GAME OPTIONS')}>
+                      <div className="options">
+                        <label>
+                          {t('Language')}
+                          <select
+                            value={locale}
+                            onChange={(e) => setLocale(e.target.value === 'ru' ? 'ru' : 'en')}
+                          >
+                            <option value="en">English</option>
+                            <option value="ru">Русский</option>
+                          </select>
+                        </label>
+                        <div className="setting-list">
+                          {([
+                            ['sound', 'Sound effects'],
+                            ['vibration', 'Vibration'],
+                            ['announcements', 'Mission announcements'],
+                            ['random', 'Optional world events'],
+                            ['paused', 'Pause optional gameplay'],
+                          ] as const).map(([key, label]) => (
+                            <SettingToggle key={key} label={t(label)}
+                              checked={key === 'random' ? surprisesEnabled(game) : (game.settings[key] ?? true)}
+                              onChange={(e) => pref(key, e.target.checked)} />
+                          ))}
+                        </div>
+                        <label>
+                          {t('Animation intensity')}
+                          <select
+                            value={game.settings.intensity}
+                            onChange={(e) => pref('intensity', e.target.value as 'low' | 'full')}
+                          >
+                            <option value="full">{t('Cinematic')}</option>
+                            <option value="low">{t('Compact')}</option>
+                          </select>
+                        </label>
+                        <fieldset className="gameplay-quiet-hours">
+                          <legend>{t('In-game quiet hours')}</legend>
+                          <label>
+                            {t('Quiet hours start')}
+                            <input type="time" value={game.settings.quietFrom}
+                              onChange={(e) => pref('quietFrom', e.target.value)} />
+                          </label>
+                          <label>
+                            {t('Quiet hours end')}
+                            <input type="time" value={game.settings.quietTo}
+                              onChange={(e) => pref('quietTo', e.target.value)} />
+                          </label>
+                        </fieldset>
+                      </div>
+                    </section>
+                  </>
+                )}
+                {settingsSection === 'notifications' && live && <PushSettings />}
+                {settingsSection === 'account' && live && (
+                  <>
+                    <AccountSettings onSignOut={live.signOut} onLeave={live.leaveCrew} inline />
+                    <button className="button" onClick={() => void live.signOut().catch(() => setToast(t('Could not sign out.')))}>
+                      {t('Sign out')}
+                    </button>
+                  </>
                 )}
                 {!live && (
                   <div className="demo-clock">

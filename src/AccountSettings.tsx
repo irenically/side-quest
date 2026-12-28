@@ -11,9 +11,11 @@ const options = [
 export function AccountSettings({
   onSignOut,
   onLeave,
+  inline = false,
 }: {
   onSignOut: () => Promise<void>
   onLeave?: () => Promise<void>
+  inline?: boolean
 }) {
   const { t } = useLocale()
   const [mode, setMode] = useState<(typeof options)[number][0]>()
@@ -70,18 +72,8 @@ export function AccountSettings({
     }
   }
 
-  return (
-    <details
-      className="account-management"
-      onToggle={(event) => {
-        if (!event.currentTarget.open) {
-          setCode('')
-          setMode(undefined)
-          setMessage('')
-        }
-      }}
-    >
-      <summary>{t('Manage account')}</summary>
+  const controls = (
+    <>
       <div className="dialog-actions">
         {options.map(([value, title]) => (
           <button
@@ -178,6 +170,22 @@ export function AccountSettings({
         </label>
       )}
       {message && <p role="alert">{t(message)}</p>}
+    </>
+  )
+  if (inline) return <div className="account-management account-management-inline">{controls}</div>
+  return (
+    <details
+      className="account-management"
+      onToggle={(event) => {
+        if (!event.currentTarget.open) {
+          setCode('')
+          setMode(undefined)
+          setMessage('')
+        }
+      }}
+    >
+      <summary>{t('Manage account')}</summary>
+      {controls}
     </details>
   )
 }

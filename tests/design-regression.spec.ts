@@ -8,6 +8,8 @@ test('keeps map controls and form fields usable at 320px', async ({ page }) => {
 
   const expand = page.getByRole('button', { name: 'Развернуть карту' })
   await expect(page.locator('.tracked')).toBeVisible()
+  expect((await page.locator('.map-frame').boundingBox())?.height).toBeLessThan(350)
+  await expect(page.getByRole('navigation', { name: 'Главное меню' }).getByRole('link')).toHaveCount(3)
   await expand.click()
   await page.getByRole('button', { name: 'Свернуть карту' }).click()
 
@@ -22,7 +24,12 @@ test('keeps map controls and form fields usable at 320px', async ({ page }) => {
   const day = await advanced.locator('.weekdays label').first().boundingBox()
   expect(day?.height).toBeGreaterThanOrEqual(44)
 
-  await page.locator('button.profile').click()
+  await page.getByRole('button', { name: 'Мой профиль' }).click()
+  const profile = page.getByRole('dialog', { name: 'Мой профиль' })
+  await expect(profile.getByRole('link', { name: 'Команда' })).toBeVisible()
+  await expect(profile.getByRole('link', { name: 'Репутация' })).toBeVisible()
+  await expect(profile.getByLabel('Язык')).toHaveCount(0)
+  await profile.getByRole('button', { name: 'Настройки' }).click()
   const quietFields = page.locator('.gameplay-quiet-hours input')
   await expect(quietFields).toHaveCount(2)
   const [start, end] = await quietFields.evaluateAll((fields) => fields.map((field) => field.getBoundingClientRect().toJSON()))
