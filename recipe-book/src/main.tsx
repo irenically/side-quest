@@ -1,3 +1,6 @@
+import '@fontsource-variable/inter'
+import '@fontsource/barlow-condensed/latin-700.css'
+import '@fontsource/barlow-condensed/latin-800-italic.css'
 import React, { useEffect, useMemo, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import { ArrowLeft, Clock3, Heart, Pencil, Plus, Search, Trash2, Upload, Users, UtensilsCrossed } from 'lucide-react'
