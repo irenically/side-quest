@@ -28,7 +28,9 @@ self.addEventListener('activate', (event) =>
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return
-  if (url.pathname.startsWith(base + 'fellowship-of-the-cart/')) return
+  if (['fellowship-of-the-cart/', 'poka-svezhee/', 'recipe-book/'].some(
+    (path) => url.pathname.startsWith(base + path),
+  )) return
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request, { cache: 'no-cache' }).catch(

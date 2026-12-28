@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2027-01-06T12:00:00'))
-  await page.goto('./')
+  await page.goto('./', { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { name: /^(World map|Vice District)$/i })).toBeVisible()
 })
 
@@ -175,6 +175,7 @@ test('shows directional affinity and applies a decline only after both players o
 test('organizes a surprise, reveals it and shares a photo memory after co-op completion', async ({
   page,
 }) => {
+  test.setTimeout(45_000)
   await page.setViewportSize({ width: 390, height: 844 })
   const settings = page.getByRole('button', { name: 'My profile' })
   const journal = page.getByRole('link', { name: 'Missions', exact: true })

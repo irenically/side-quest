@@ -62,11 +62,20 @@ export async function encodeMemoryPhoto(file: File): Promise<string> {
     file.size > 20 * 1024 * 1024
   )
     throw new Error('Invalid image')
-  const url = URL.createObjectURL(file)
+  let bitmap: ImageBitmap | undefined
+  let url: string | undefined
   try {
-    const image = new Image()
-    image.src = url
-    await image.decode()
+    let image: ImageBitmap | HTMLImageElement
+    try {
+      bitmap = await createImageBitmap(file)
+      image = bitmap
+    } catch {
+      url = URL.createObjectURL(file)
+      const fallback = new Image()
+      fallback.src = url
+      await fallback.decode()
+      image = fallback
+    }
     const canvas = document.createElement('canvas')
     const context = canvas.getContext('2d')
     if (!context || !image.width || !image.height) throw new Error('Invalid image')
@@ -82,6 +91,7 @@ export async function encodeMemoryPhoto(file: File): Promise<string> {
     }
     throw new Error('Image is too large')
   } finally {
-    URL.revokeObjectURL(url)
+    bitmap?.close()
+    if (url) URL.revokeObjectURL(url)
   }
 }

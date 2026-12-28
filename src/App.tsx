@@ -280,6 +280,21 @@ export function App(
   const now = nowFor(game)
   const navigate = useNavigate()
   const url = useLocation()
+  type HomeApp = 'cart' | 'supplies' | 'recipes'
+  const requestedHomeApp = new URLSearchParams(url.search).get('home')
+  const activeHomeApp: HomeApp | null = requestedHomeApp === 'cart' || requestedHomeApp === 'supplies' || requestedHomeApp === 'recipes'
+    ? requestedHomeApp : null
+  const [visitedHomeApps, setVisitedHomeApps] = useState<HomeApp[]>([])
+  useEffect(() => {
+    if (activeHomeApp) setVisitedHomeApps(current => current.includes(activeHomeApp) ? current : [...current, activeHomeApp])
+  }, [activeHomeApp])
+  const setHomeApp = (app: HomeApp | null) => {
+    const params = new URLSearchParams(url.search)
+    if (app) params.set('home', app)
+    else params.delete('home')
+    setHomeAppsOpen(false)
+    navigate({ pathname: url.pathname, search: params.toString() ? '?' + params : '', hash: url.hash }, { replace: !app })
+  }
   const [quickInvite, setQuickInvite] = useState<QuickInvite>()
   const sendingQuickInvite = useRef(false)
   const [editing, setEditing] = useState(false)
@@ -908,8 +923,8 @@ export function App(
           </button>
         </div>
       </header>
-      {world ? (
-        <main className="world">
+      {(
+        <main className="world" hidden={!world}>
           <div className="world-body">
             <WorldMap
               demo={!live}
@@ -1054,7 +1069,8 @@ export function App(
             </aside>
           )}
         </main>
-      ) : (
+      )}
+      {!world && (
         <main className={inProfile ? "page profile-page" : "page"} ref={pageBody}>
           {url.pathname === '/missions' && (
             <>
@@ -1455,11 +1471,43 @@ export function App(
           {t('Home apps')}
         </button>
         {homeAppsOpen && <div className="home-app-menu" aria-label={t('Home apps')}>
-          <a href={import.meta.env.BASE_URL + 'fellowship-of-the-cart/'}><ShoppingCart size={19} aria-hidden="true" />{t('Shopping list')}</a>
-          {live && <a href={import.meta.env.BASE_URL + 'poka-svezhee/'}><Refrigerator size={19} aria-hidden="true" />{t('Supplies')}</a>}
-          {live && <a href={import.meta.env.BASE_URL + 'recipe-book/'}><BookOpen size={19} aria-hidden="true" />{t('Recipe book')}</a>}
+          <button type="button" onClick={() => setHomeApp('cart')}><ShoppingCart size={19} aria-hidden="true" />{t('Shopping list')}</button>
+          {live && <button type="button" onClick={() => setHomeApp('supplies')}><Refrigerator size={19} aria-hidden="true" />{t('Supplies')}</button>}
+          {live && <button type="button" onClick={() => setHomeApp('recipes')}><BookOpen size={19} aria-hidden="true" />{t('Recipe book')}</button>}
         </div>}
       </nav>
+      {visitedHomeApps.length > 0 && <section className="home-app-screen" hidden={!activeHomeApp} aria-label={t('Home apps')}>
+        <div className="home-app-header">
+          <button type="button" onClick={() => setHomeApp(null)} aria-label={t('Back to the world')}><ArrowLeft size={20} /> Side Quest</button>
+          <strong>{t(activeHomeApp === 'cart' ? 'Shopping list' : activeHomeApp === 'supplies' ? 'Supplies' : 'Recipe book')}</strong>
+          <button type="button" onClick={() => setHomeApp(null)} aria-label={t('Close')}><X size={20} /></button>
+        </div>
+        <div className="home-app-frames">
+          {visitedHomeApps.map(app => <iframe
+            key={app}
+            title={t(app === 'cart' ? 'Shopping list' : app === 'supplies' ? 'Supplies' : 'Recipe book')}
+            src={import.meta.env.BASE_URL + (app === 'cart' ? 'fellowship-of-the-cart/' : app === 'supplies' ? 'poka-svezhee/' : 'recipe-book/')}
+            className={app === activeHomeApp ? 'active' : ''}
+            onLoad={event => {
+              const frame = event.currentTarget
+              let document: Document | null
+              try {
+                document = frame.contentDocument
+                if (frame.contentWindow?.location.pathname === import.meta.env.BASE_URL) { setHomeApp(null); return }
+              } catch { return }
+              if (!document) return
+              document.addEventListener('click', click => {
+                const target = click.target
+                const anchor = target instanceof Element ? target.closest('a[href]') : null
+                if (!(anchor instanceof HTMLAnchorElement) || anchor.origin !== window.location.origin || anchor.pathname !== import.meta.env.BASE_URL) return
+                if (click instanceof MouseEvent && (click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey)) return
+                click.preventDefault()
+                setHomeApp(null)
+              }, true)
+            }}
+          />)}
+        </div>
+      </section>}
       <AnimatePresence>
         {quickInvite && (
           <Modal

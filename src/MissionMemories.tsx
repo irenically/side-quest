@@ -30,6 +30,7 @@ export function MissionMemories({
     refetchInterval: scope === 'demo' ? false : 20000,
   })
   const [draft, setDraft] = useState<MemoryDraft>()
+  const [previewUrl, setPreviewUrl] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const own = query.data?.find((item) => item.author_id === actor)
@@ -40,6 +41,8 @@ export function MissionMemories({
   }
 
   async function choosePhoto(file: File) {
+    const preview = URL.createObjectURL(file)
+    setPreviewUrl(preview)
     setBusy(true)
     setError('')
     try {
@@ -48,6 +51,8 @@ export function MissionMemories({
     } catch {
       setError('Could not read this photo. Try a smaller JPG or PNG.')
     } finally {
+      URL.revokeObjectURL(preview)
+      setPreviewUrl(undefined)
       setBusy(false)
     }
   }
@@ -127,9 +132,9 @@ export function MissionMemories({
               }}
             />
           </label>
-          {draft.photo && (
+          {(previewUrl || draft.photo) && (
             <>
-              <img src={draft.photo} alt={t('Quest memory photo')} />
+              <img src={previewUrl || draft.photo || ''} alt={t('Quest memory photo')} />
               <button
                 className="button"
                 type="button"
