@@ -306,12 +306,10 @@ export function App(
     ? url.hash === '#birthdays' && live ? '/profile/dates' : '/profile/crew'
     : url.pathname === '/reputation' ? '/profile/reputation' : url.pathname
   const inProfile = profilePath === '/profile' || profilePath.startsWith('/profile/')
-  const crewView = profilePath === '/profile/dates' ? 'dates'
-    : url.hash === '#settings' && live ? 'settings' : 'contacts'
   const pageBody = useRef<HTMLElement>(null)
   useEffect(() => {
     if (inProfile) pageBody.current?.scrollTo({ top: 0 })
-  }, [inProfile, profilePath, crewView])
+  }, [inProfile, profilePath])
   const [panel, setPanel] = useState<
     'settings' | 'home' | 'inbox' | 'contacts' | 'pet' | 'edit-pet'
   >()
@@ -1234,26 +1232,12 @@ export function App(
           {profilePath === '/profile/settings' && <section className="profile-page-content">{settingsContent}</section>}
           {(profilePath === '/profile/crew' || profilePath === '/profile/dates') && (
             <>
-              {crewView !== 'dates' && (
+              {profilePath === '/profile/crew' && (
                 <div className="page-head crew-heading">
                   <h2>{live?.crew.name ?? t('Crew')}</h2>
                 </div>
               )}
-              {live && crewView !== 'dates' && (
-                <nav className="crew-sections" aria-label={t('Crew sections')}>
-                  {(
-                    [
-                      { id: 'contacts', to: '/profile/crew', label: 'Contacts', icon: Users },
-                      { id: 'settings', to: '/profile/crew#settings', label: 'Manage crew', icon: Settings2 },
-                    ] as const
-                  ).map(({ id, to, label, icon: Icon }) => (
-                    <Link key={id} to={to} aria-current={crewView === id ? 'page' : undefined}>
-                      <Icon size={17} aria-hidden="true" /> {t(label)}
-                    </Link>
-                  ))}
-                </nav>
-              )}
-              {crewView === 'contacts' && (
+              {profilePath === '/profile/crew' && (
                 <>
                   <section className="crew-section" aria-labelledby="crew-members-title">
                     <h2 id="crew-members-title">{t('Crew members')}</h2>
@@ -1332,7 +1316,7 @@ export function App(
                   </section>
                 </>
               )}
-              {live && crewView === 'settings' && (
+              {live && profilePath === '/profile/crew' && (
                 <div className="crew-management">
                   <section className="crew-section" aria-labelledby="crew-invite-title">
                     <h2 id="crew-invite-title">{t('Invitation link')}</h2>
@@ -1384,7 +1368,7 @@ export function App(
                   </section>
                 </div>
               )}
-              {live && crewView === 'dates' && (
+              {live && profilePath === '/profile/dates' && (
                 <Birthdays
                   records={live.birthdays}
                   holidays={live.holidays}

@@ -2305,29 +2305,8 @@ input[type='checkbox'] {
 .crew-heading p {
   margin: 8px 0 0;
 }
-.crew-sections {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 20px;
-}
-.crew-sections a {
-  min-height: 50px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 6px 4px;
-  border-bottom: 2px solid transparent;
-  text-align: center;
-  color: var(--muted);
-  font-weight: 600;
-}
-.crew-sections a[aria-current='page'] {
-  color: var(--pink);
-  border-color: var(--pink);
-  background: #301c3270;
+.crew-management {
+  margin-top: 24px;
 }
 .crew-section + .crew-section {
   margin-top: 24px;
@@ -2387,14 +2366,6 @@ input[type='checkbox'] {
   margin-top: 10px;
   color: var(--pink);
 }
-@media (max-width: 490px) {
-  .crew-sections a {
-    flex-direction: column;
-    gap: 4px;
-    font-size: 12px;
-  }
-}
-
 .settings-dialog {
   display: flex;
   flex-direction: column;
