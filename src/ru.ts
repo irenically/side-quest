@@ -416,6 +416,9 @@ export const russian: Readonly<Record<string, string>> = {
   'Game': 'Игра',
   'Account': 'Аккаунт',
   'In-game quiet hours': 'Тихие часы для игровых оповещений',
+  'Overview': 'Обзор',
+  'Recently completed': 'Недавно выполнено',
+  'Your completed quests will appear here.': 'Здесь появятся твои выполненные задания.',
   'Shopping list': 'Список покупок',
   'Mission journal': 'Журнал заданий',
   'Allow notifications in your browser or device settings.':

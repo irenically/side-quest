@@ -119,6 +119,8 @@ test('shows achievement categories and unlocks an achievement from a completed q
   await gallery.getByRole('checkbox', { name: 'Unlocked only' }).check()
   await expect(gallery.getByText('First Move')).toBeVisible()
   await expect(gallery.getByText('Cat Mafia')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Overview', exact: true }).click()
+  await expect(page.locator('.profile-recent').getByRole('button', { name: /Hydration Check/ })).toBeVisible()
 })
 
 test('starts an editable quest from an idea and creates it through the normal form', async ({ page }) => {
@@ -242,13 +244,13 @@ test('releases a private optional surprise that can be skipped without being off
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'My profile' }).click()
-  await page.getByRole('dialog', { name: 'My profile' }).getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('navigation', { name: 'My profile' }).getByRole('link', { name: 'Settings' }).click()
   await page.getByLabel('Demo date and time').fill('2027-01-06T10:59')
   const events = page.getByRole('checkbox', { name: 'Optional world events' })
   await events.click()
   await expect(events).toBeChecked()
   await page.getByRole('button', { name: '+1 hour', exact: true }).click()
-  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('link', { name: 'Return to the world', exact: true }).click()
   const transmission = page.locator('.transmission')
   await expect(transmission.getByRole('heading', { name: 'Kindness in the Wild' })).toBeVisible()
   await transmission.getByRole('button', { name: 'Skip surprise quest' }).click()
@@ -263,7 +265,7 @@ test('releases a private optional surprise that can be skipped without being off
 test('opens the setup guide and platform installation steps from the mobile profile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'My profile' }).click()
-  await page.getByRole('button', { name: 'Help', exact: true }).click()
+  await page.getByRole('link', { name: 'Help', exact: true }).click()
   await page.getByText('Getting started with Side Quest', { exact: true }).click()
   await expect(page.getByText('Try your first quest', { exact: true })).toBeVisible()
   await page.getByText('Add Side Quest to your home screen', { exact: true }).click()

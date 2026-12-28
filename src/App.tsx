@@ -40,6 +40,7 @@ import {
   type OrganizerAction,
   changeRapportConsent,
   requestHasRapportPenalties,
+  rapportScore,
   categories,
   petTitle,
   levelFor,
@@ -176,7 +177,6 @@ function Modal({
   extra = '',
   settingsLayout = false,
   view,
-  onBack,
 }: {
   children: ReactNode
   title: string
@@ -184,7 +184,6 @@ function Modal({
   extra?: string
   settingsLayout?: boolean
   view?: string
-  onBack?: () => void
 }) {
   const { t } = useLocale()
   const reduced = useReducedMotion()
@@ -245,11 +244,6 @@ function Modal({
         {settingsLayout ? (
           <>
             <header className="settings-dialog-header">
-              {onBack && (
-                <button className="icon-button" aria-label={t('Back')} onClick={onBack}>
-                  <ArrowLeft size={20} />
-                </button>
-              )}
               <h2>{title}</h2>
               <button className="icon-button" aria-label={t('Close')} onClick={onClose}>
                 <X size={20} />
@@ -306,16 +300,20 @@ export function App(
     if (!live || !target.searchParams.has('birthdays')) return
     target.searchParams.delete('birthdays')
     window.history.replaceState(window.history.state, '', target)
-    void navigate('/crew#birthdays', { replace: true })
+    void navigate('/profile/dates', { replace: true })
   }, [live, navigate])
-  const crewView =
-    live && url.hash === '#birthdays' ? 'dates' : live && url.hash === '#settings' ? 'settings' : 'contacts'
+  const profilePath = url.pathname === '/crew'
+    ? url.hash === '#birthdays' && live ? '/profile/dates' : '/profile/crew'
+    : url.pathname === '/reputation' ? '/profile/reputation' : url.pathname
+  const inProfile = profilePath === '/profile' || profilePath.startsWith('/profile/')
+  const crewView = profilePath === '/profile/dates' ? 'dates'
+    : url.hash === '#settings' && live ? 'settings' : 'contacts'
   const pageBody = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (url.pathname === '/crew') pageBody.current?.scrollTo({ top: 0 })
-  }, [url.pathname, crewView])
+    if (inProfile) pageBody.current?.scrollTo({ top: 0 })
+  }, [inProfile, profilePath, crewView])
   const [panel, setPanel] = useState<
-    'settings' | 'home' | 'inbox' | 'contacts' | 'profile' | 'edit-profile' | 'help' | 'pet' | 'edit-pet'
+    'settings' | 'home' | 'inbox' | 'contacts' | 'pet' | 'edit-pet'
   >()
   const [settingsSection, setSettingsSection] = useState<'game' | 'notifications' | 'account'>('game')
   const [contact, setContact] = useState('boss')
@@ -715,8 +713,131 @@ export function App(
     setAnnouncement(undefined)
     setPanel(undefined)
     update((g) => ({ ...g, player: other.id }))
-    setToast(t('Now playing as {name}', { name: t(other?.name ?? '') }))
+    setToast(t('Now playing as {name}', { name: t(other.name) }))
+    if (profilePath === '/profile') navigate(url.state?.returnTo ?? '/')
   }
+  const recentMissions = game.awards.slice().reverse()
+    .filter((award) => award.player === player.id && award.kind !== 'organization')
+    .flatMap((award) => {
+      const completed = missions.find((entry) => entry.id === award.mission)
+      return completed ? [{ mission: completed, xp: award.xp }] : []
+    }).slice(0, 3)
+  const settingsContent = (
+    <>
+      {live && (
+        <div className="settings-sections" role="group" aria-label={t('Settings sections')}>
+          {([
+            ['game', 'Game'],
+            ['notifications', 'Push notifications'],
+            ['account', 'Account'],
+          ] as const).map(([section, label]) => (
+            <button key={section} type="button" className="button"
+              aria-pressed={settingsSection === section}
+              onClick={() => setSettingsSection(section)}>
+              {t(label)}
+            </button>
+          ))}
+        </div>
+      )}
+      {settingsSection === 'game' && (
+        <>
+          <AppearanceSetting />
+          <section className="gameplay-settings" aria-label={t('GAME OPTIONS')}>
+            <div className="options">
+              <label>
+                {t('Language')}
+                <select
+                  value={locale}
+                  onChange={(e) => setLocale(e.target.value === 'ru' ? 'ru' : 'en')}
+                >
+                  <option value="en">English</option>
+                  <option value="ru">Русский</option>
+                </select>
+              </label>
+              <div className="setting-list">
+                {([
+                  ['sound', 'Sound effects'],
+                  ['vibration', 'Vibration'],
+                  ['announcements', 'Mission announcements'],
+                  ['random', 'Optional world events'],
+                  ['paused', 'Pause optional gameplay'],
+                ] as const).map(([key, label]) => (
+                  <SettingToggle key={key} label={t(label)}
+                    checked={key === 'random' ? surprisesEnabled(game) : (game.settings[key] ?? true)}
+                    onChange={(e) => pref(key, e.target.checked)} />
+                ))}
+              </div>
+              <label>
+                {t('Animation intensity')}
+                <select
+                  value={game.settings.intensity}
+                  onChange={(e) => pref('intensity', e.target.value as 'low' | 'full')}
+                >
+                  <option value="full">{t('Cinematic')}</option>
+                  <option value="low">{t('Compact')}</option>
+                </select>
+              </label>
+              <fieldset className="gameplay-quiet-hours">
+                <legend>{t('In-game quiet hours')}</legend>
+                <label>
+                  {t('Quiet hours start')}
+                  <input type="time" value={game.settings.quietFrom}
+                    onChange={(e) => pref('quietFrom', e.target.value)} />
+                </label>
+                <label>
+                  {t('Quiet hours end')}
+                  <input type="time" value={game.settings.quietTo}
+                    onChange={(e) => pref('quietTo', e.target.value)} />
+                </label>
+              </fieldset>
+            </div>
+          </section>
+        </>
+      )}
+      {settingsSection === 'notifications' && live && <PushSettings />}
+      {settingsSection === 'account' && live && (
+        <>
+          <AccountSettings onSignOut={live.signOut} onLeave={live.leaveCrew} inline />
+          <button className="button" onClick={() => void live.signOut().catch(() => setToast(t('Could not sign out.')))}>
+            {t('Sign out')}
+          </button>
+        </>
+      )}
+      {!live && (
+        <div className="demo-clock">
+          <div className="eyebrow">
+            <Clock3 size={13} />
+            {' ' + t('DEMO CLOCK')}
+          </div>
+          <input
+            aria-label={t('Demo date and time')}
+            type="datetime-local"
+            value={new Date(+now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
+            onChange={(e) => {
+              if (e.target.value) {
+                const clock = new Date(e.target.value).toISOString()
+                update((g) => materialize({ ...g, clock }, new Date(clock)))
+              }
+            }}
+          />
+          <div className="dialog-actions">
+            <button className="button" onClick={() => clockShift(60)}>
+              {t('+1 hour')}
+            </button>
+            <button className="button" onClick={() => clockShift(1440)}>
+              {t('+1 day')}
+            </button>
+            <button className="button" onClick={() => clockShift(10080)}>
+              {t('+1 week')}
+            </button>
+            <button className="button" onClick={() => update((g) => ({ ...g, clock: undefined }))}>
+              {t('Live time')}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  )
   const daytime = now.getHours()
   return (
     <div
@@ -770,7 +891,13 @@ export function App(
           )}
           <button
             className="profile"
-            onClick={() => setPanel('profile')}
+            onClick={() => {
+              setPanel(undefined)
+              setSelected(undefined)
+              setPicking(false)
+              setBasePicking(false)
+              navigate('/profile', { state: { returnTo: url.pathname + url.hash } })
+            }}
             aria-label={t('My profile')}
           >
             {avatarFor(player.id)}
@@ -934,7 +1061,7 @@ export function App(
           )}
         </main>
       ) : (
-        <main className="page" ref={pageBody}>
+        <main className={inProfile ? "page profile-page" : "page"} ref={pageBody}>
           {url.pathname === '/missions' && (
             <>
               <div className="page-head">
@@ -1014,22 +1141,113 @@ export function App(
               />
             </>
           )}
-          {url.pathname === '/crew' && (
-            <>
-              <div className="page-head crew-heading">
-                <h1>
-                  {t('YOUR') + ' '}
-                  <em>{t('CREW')}</em>
-                </h1>
-                <p>{live ? live.crew.name : t('Good company makes for a better adventure.')}</p>
+          {inProfile && (
+            <header className="profile-page-header">
+              <Link className="profile-world-link" to="/"><ArrowLeft size={17} /> {t('Return to the world')}</Link>
+              <h1>{t('My profile')}</h1>
+              <nav className="profile-page-tabs" aria-label={t('My profile')}>
+                {[
+                  { path: '/profile', label: 'Overview', icon: Users },
+                  { path: '/profile/crew', label: 'Crew', icon: Users },
+                  ...(live ? [{ path: '/profile/dates', label: 'Important dates', icon: CalendarDays }] : []),
+                  { path: '/profile/reputation', label: 'Reputation', icon: Trophy },
+                  { path: '/profile/settings', label: 'Settings', icon: Settings2 },
+                ].map(({ path, label, icon: Icon }) => (
+                  <Link key={path} to={path} aria-current={profilePath === path ? 'page' : undefined}>
+                    <Icon size={16} aria-hidden="true" /> {t(label)}
+                  </Link>
+                ))}
+              </nav>
+            </header>
+          )}
+          {profilePath === '/profile' && (
+            <div className="profile-page-content">
+              <section className="profile-overview rep-summary" aria-label={t('Overview')}>
+                {avatarFor(player.id)}
+                <div>
+                  <strong>{displayName(player.name)}</strong>
+                  <small>{t('LEVEL')} {level} · {xp} XP</small>
+                  <progress aria-label={t('XP to next level')} value={xp % 250} max={250} />
+                </div>
+                {ownProfile && (
+                  <Link className="button profile-edit-action" to="/profile/edit">
+                    <Pencil size={16} aria-hidden="true" /> {t('Edit profile')}
+                  </Link>
+                )}
+              </section>
+              <section className="profile-page-section">
+                <h2>{t('Recently completed')}</h2>
+                {recentMissions.length ? (
+                  <ul className="profile-recent">
+                    {recentMissions.map(({ mission: entry, xp: reward }) => (
+                      <li key={entry.id}>
+                        <button className="contact-card" type="button" onClick={() => open(entry)}>
+                          <CircleCheck size={18} aria-hidden="true" />
+                          <span>{entry.title}</span>
+                          <strong>+{reward} XP</strong>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="empty">{t('Your completed quests will appear here.')}</p>}
+              </section>
+              <section className="profile-page-section">
+                <h2>{live?.crew.name ?? t('Crew')}</h2>
+                <div className="profile-members">
+                  {recipients.map((member) => (
+                    <Link key={member.id} className="contact-card" to="/profile/reputation">
+                      {avatarFor(member.id)}
+                      <span>
+                        <strong>{displayName(member.name)}</strong>
+                        <small>{t('You')} → {displayName(member.name)} · {rapportScore(game, player.id, member.id, now)}%</small>
+                        <small>{displayName(member.name)} → {t('You')} · {rapportScore(game, member.id, player.id, now)}%</small>
+                      </span>
+                      <ChevronRight size={17} aria-hidden="true" />
+                    </Link>
+                  ))}
+                  {!recipients.length && <Link className="button" to="/profile/crew">{t('Crew')}</Link>}
+                </div>
+              </section>
+              <div className="profile-page-links">
+                <a className="button" href={import.meta.env.BASE_URL + 'fellowship-of-the-cart/'}>
+                  <ShoppingCart size={18} aria-hidden="true" /> {t('Shopping list')}
+                </a>
+                <Link className="button" to="/profile/help"><BookOpen size={18} aria-hidden="true" /> {t('Help')}</Link>
+                {!live && other && (
+                  <button className="button" type="button" onClick={switchPlayer}>
+                    <ArrowDownUp size={16} aria-hidden="true" /> {t('Switch to')} {t(other.name)}
+                  </button>
+                )}
               </div>
-              {live && (
+            </div>
+          )}
+          {profilePath === '/profile/edit' && (
+            <section className="profile-page-section">
+              <h2>{t('Edit profile')}</h2>
+              {live && ownProfile && (
+                <ProfileEditor player={ownProfile} save={live.saveProfile} onSaved={() => {
+                  navigate('/profile')
+                  setToast(t('Profile saved'))
+                }} />
+              )}
+              <Link className="button" to="/profile">{t('Back')}</Link>
+            </section>
+          )}
+          {profilePath === '/profile/help' && <SetupGuide demo={!live} />}
+          {profilePath === '/profile/settings' && <section className="profile-page-content">{settingsContent}</section>}
+          {(profilePath === '/profile/crew' || profilePath === '/profile/dates') && (
+            <>
+              {crewView !== 'dates' && (
+                <div className="page-head crew-heading">
+                  <h2>{live?.crew.name ?? t('Crew')}</h2>
+                </div>
+              )}
+              {live && crewView !== 'dates' && (
                 <nav className="crew-sections" aria-label={t('Crew sections')}>
                   {(
                     [
-                      { id: 'contacts', to: '/crew', label: 'Contacts', icon: Users },
-                      { id: 'dates', to: '/crew#birthdays', label: 'Important dates', icon: CalendarDays },
-                      { id: 'settings', to: '/crew#settings', label: 'Manage crew', icon: Settings2 },
+                      { id: 'contacts', to: '/profile/crew', label: 'Contacts', icon: Users },
+                      { id: 'settings', to: '/profile/crew#settings', label: 'Manage crew', icon: Settings2 },
                     ] as const
                   ).map(({ id, to, label, icon: Icon }) => (
                     <Link key={id} to={to} aria-current={crewView === id ? 'page' : undefined}>
@@ -1048,8 +1266,11 @@ export function App(
                           key={p.id}
                           className="contact-card"
                           onClick={() => {
-                            setContact(p.id)
-                            setPanel(live && p.id === player.id ? 'profile' : 'contacts')
+                            if (p.id === player.id) navigate('/profile')
+                            else {
+                              setContact(p.id)
+                              setPanel('contacts')
+                            }
                           }}
                         >
                           {avatarFor(p.id)}
@@ -1179,17 +1400,14 @@ export function App(
               )}
             </>
           )}
-          {url.pathname === '/reputation' && (
+          {profilePath === '/profile/reputation' && (
             <>
               <div className="page-head">
                 <div className="eyebrow">
                   <i />
                   {' ' + t('PLAYER PROGRESSION')}
                 </div>
-                <h1>
-                  {t('STREET') + ' '}
-                  <em>{t('REPUTATION')}</em>
-                </h1>
+                <h2>{t('Reputation')}</h2>
                 <p>{t('A record of the good things you’ve done.')}</p>
               </div>
               <div className="rep-summary">
@@ -1289,7 +1507,7 @@ export function App(
               )}
             </>
           )}
-          {!nav.some((n) => n.path === url.pathname) && (
+          {!inProfile && !nav.some((n) => n.path === url.pathname) && (
             <NavLink to="/" className="button">
               {t('Return to the world')}
             </NavLink>
@@ -1595,32 +1813,15 @@ export function App(
           <Modal
             key="panel"
             view={panel}
-            extra={panel === 'profile' ? 'profile-scrim' : undefined}
-            settingsLayout={panel === 'settings' || panel === 'profile' || panel === 'edit-profile' || panel === 'help'}
-            onBack={panel === 'settings' || panel === 'edit-profile' || panel === 'help'
-              ? () => setPanel('profile')
-              : undefined}
-            title={
-              panel === 'inbox'
-                ? t('Incoming missions')
-                : panel === 'home'
-                  ? t('Home Base')
-                  : panel === 'contacts'
-                    ? t('Contact')
-                    : t(
-                        panel === 'profile'
-                          ? 'My profile'
-                          : panel === 'pet'
-                            ? 'Add NPC contact'
-                            : panel === 'edit-pet'
-                              ? 'Edit NPC contact'
-                              : panel === 'edit-profile'
-                                ? 'Edit profile'
-                                : panel === 'help'
-                                  ? 'Help'
-                                  : 'Settings',
-                      )
-            }
+            settingsLayout={panel === 'settings'}
+            title={t({
+              inbox: 'Incoming missions',
+              home: 'Home Base',
+              contacts: 'Contact',
+              pet: 'Add NPC contact',
+              'edit-pet': 'Edit NPC contact',
+              settings: 'Settings',
+            }[panel])}
             onClose={() => setPanel(undefined)}
           >
             {panel === 'home' && (
@@ -1749,175 +1950,7 @@ export function App(
                 />
               </>
             )}
-            {panel === 'profile' && (
-              <>
-                <div className="profile-overview rep-summary">
-                  {avatarFor(player.id)}
-                  <div>
-                    <strong>{displayName(player.name)}</strong>
-                    <small>{t('LEVEL')} {level} · {xp} XP</small>
-                    <progress aria-label={t('XP to next level')} value={xp % 250} max={250} />
-                  </div>
-                </div>
-                {live && ownProfile && (
-                  <button className="button profile-edit-action" type="button" onClick={() => setPanel('edit-profile')}>
-                    <Pencil size={16} aria-hidden="true" /> {t('Edit profile')}
-                  </button>
-                )}
-                <nav className="settings-menu" aria-label={t('My profile')}>
-                  <Link className="settings-entry button" to="/crew" onClick={() => setPanel(undefined)}>
-                    <Users size={18} aria-hidden="true" /> {t('Crew')} <ChevronRight size={17} aria-hidden="true" />
-                  </Link>
-                  <Link className="settings-entry button" to="/reputation" onClick={() => setPanel(undefined)}>
-                    <Trophy size={18} aria-hidden="true" /> {t('Reputation')} <ChevronRight size={17} aria-hidden="true" />
-                  </Link>
-                  <a className="settings-entry button" href={import.meta.env.BASE_URL + 'fellowship-of-the-cart/'}>
-                    <ShoppingCart size={18} aria-hidden="true" /> {t('Shopping list')} <ChevronRight size={17} aria-hidden="true" />
-                  </a>
-                  <button className="settings-entry button" type="button" onClick={() => {
-                    setSettingsSection('game')
-                    setPanel('settings')
-                  }}>
-                    <Settings2 size={18} aria-hidden="true" /> {t('Settings')} <ChevronRight size={17} aria-hidden="true" />
-                  </button>
-                  <button className="settings-entry button" type="button" onClick={() => setPanel('help')}>
-                    <BookOpen size={18} aria-hidden="true" /> {t('Help')} <ChevronRight size={17} aria-hidden="true" />
-                  </button>
-                </nav>
-                {!live && other && (
-                  <button className="button" onClick={switchPlayer}>
-                    <ArrowDownUp size={16} aria-hidden="true" /> {t('Switch to')} {t(other.name)}
-                  </button>
-                )}
-              </>
-            )}
-            {panel === 'edit-profile' && live && ownProfile && (
-              <ProfileEditor
-                player={ownProfile}
-                save={live.saveProfile}
-                onSaved={() => {
-                  setPanel('profile')
-                  setToast(t('Profile saved'))
-                }}
-              />
-            )}
-            {panel === 'help' && <SetupGuide demo={!live} />}
-            {panel === 'settings' && (
-              <>
-                {live && (
-                  <div className="settings-sections" role="group" aria-label={t('Settings sections')}>
-                    {([
-                      ['game', 'Game'],
-                      ['notifications', 'Push notifications'],
-                      ['account', 'Account'],
-                    ] as const).map(([section, label]) => (
-                      <button key={section} type="button" className="button"
-                        aria-pressed={settingsSection === section}
-                        onClick={() => setSettingsSection(section)}>
-                        {t(label)}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {settingsSection === 'game' && (
-                  <>
-                    <AppearanceSetting />
-                    <section className="gameplay-settings" aria-label={t('GAME OPTIONS')}>
-                      <div className="options">
-                        <label>
-                          {t('Language')}
-                          <select
-                            value={locale}
-                            onChange={(e) => setLocale(e.target.value === 'ru' ? 'ru' : 'en')}
-                          >
-                            <option value="en">English</option>
-                            <option value="ru">Русский</option>
-                          </select>
-                        </label>
-                        <div className="setting-list">
-                          {([
-                            ['sound', 'Sound effects'],
-                            ['vibration', 'Vibration'],
-                            ['announcements', 'Mission announcements'],
-                            ['random', 'Optional world events'],
-                            ['paused', 'Pause optional gameplay'],
-                          ] as const).map(([key, label]) => (
-                            <SettingToggle key={key} label={t(label)}
-                              checked={key === 'random' ? surprisesEnabled(game) : (game.settings[key] ?? true)}
-                              onChange={(e) => pref(key, e.target.checked)} />
-                          ))}
-                        </div>
-                        <label>
-                          {t('Animation intensity')}
-                          <select
-                            value={game.settings.intensity}
-                            onChange={(e) => pref('intensity', e.target.value as 'low' | 'full')}
-                          >
-                            <option value="full">{t('Cinematic')}</option>
-                            <option value="low">{t('Compact')}</option>
-                          </select>
-                        </label>
-                        <fieldset className="gameplay-quiet-hours">
-                          <legend>{t('In-game quiet hours')}</legend>
-                          <label>
-                            {t('Quiet hours start')}
-                            <input type="time" value={game.settings.quietFrom}
-                              onChange={(e) => pref('quietFrom', e.target.value)} />
-                          </label>
-                          <label>
-                            {t('Quiet hours end')}
-                            <input type="time" value={game.settings.quietTo}
-                              onChange={(e) => pref('quietTo', e.target.value)} />
-                          </label>
-                        </fieldset>
-                      </div>
-                    </section>
-                  </>
-                )}
-                {settingsSection === 'notifications' && live && <PushSettings />}
-                {settingsSection === 'account' && live && (
-                  <>
-                    <AccountSettings onSignOut={live.signOut} onLeave={live.leaveCrew} inline />
-                    <button className="button" onClick={() => void live.signOut().catch(() => setToast(t('Could not sign out.')))}>
-                      {t('Sign out')}
-                    </button>
-                  </>
-                )}
-                {!live && (
-                  <div className="demo-clock">
-                    <div className="eyebrow">
-                      <Clock3 size={13} />
-                      {' ' + t('DEMO CLOCK')}
-                    </div>
-                    <input
-                      aria-label={t('Demo date and time')}
-                      type="datetime-local"
-                      value={new Date(+now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          const clock = new Date(e.target.value).toISOString()
-                          update((g) => materialize({ ...g, clock }, new Date(clock)))
-                        }
-                      }}
-                    />
-                    <div className="dialog-actions">
-                      <button className="button" onClick={() => clockShift(60)}>
-                        {t('+1 hour')}
-                      </button>
-                      <button className="button" onClick={() => clockShift(1440)}>
-                        {t('+1 day')}
-                      </button>
-                      <button className="button" onClick={() => clockShift(10080)}>
-                        {t('+1 week')}
-                      </button>
-                      <button className="button" onClick={() => update((g) => ({ ...g, clock: undefined }))}>
-                        {t('Live time')}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
+            {panel === 'settings' && settingsContent}
           </Modal>
         )}
         {waiting && !panel && !quickInvite && !selected && !celebrate && (

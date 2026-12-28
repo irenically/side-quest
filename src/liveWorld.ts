@@ -245,6 +245,7 @@ export async function loadLiveWorld(client: SupabaseClient, user: string, crew: 
         .from('xp_transactions')
         .select('mission_id,player_id,amount,category,award_kind')
         .eq('player_id', user)
+        .order('earned_at')
         .returns<
           {
             mission_id: string
