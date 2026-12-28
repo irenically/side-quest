@@ -60,6 +60,14 @@ jobs:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || (github.repository == 'irenically/side-quest' && 'https://mtlyacpmmjwvgbqcfvhu.supabase.co') || '' }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || (github.repository == 'irenically/side-quest' && 'sb_publishable_jMlUeRa8qgw3KKZFdogIIA_KyQa_8RM') || '' }}
+      - name: Build Recipe Book
+        run: |
+          npx tsc -p recipe-book/tsconfig.json
+          npx vite build recipe-book --base "${PAGES_BASE_PATH%/}/recipe-book/" --outDir ../dist/recipe-book --emptyOutDir
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || (github.repository == 'irenically/side-quest' && 'https://mtlyacpmmjwvgbqcfvhu.supabase.co') || '' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || (github.repository == 'irenically/side-quest' && 'sb_publishable_jMlUeRa8qgw3KKZFdogIIA_KyQa_8RM') || '' }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

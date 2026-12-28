@@ -708,6 +708,7 @@ button:disabled {
   padding: 12px 0 0;
 }
 .nav {
+  position: relative;
   flex: none;
   height: 65px;
   padding: 0 max(14px, calc((100vw - 745px) / 2)) env(safe-area-inset-bottom);
@@ -717,7 +718,8 @@ button:disabled {
   border-top: 1px solid var(--line);
   z-index: 12;
 }
-.nav a {
+.nav a,
+.nav button {
   display: flex;
   flex: 1;
   min-width: 0;
@@ -732,13 +734,20 @@ button:disabled {
   border-top: 2px solid transparent;
   text-align: center;
   white-space: nowrap;
+  background: transparent;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  cursor: pointer;
 }
-.nav a span {
+.nav a span,
+.nav button span {
   display: grid;
   place-items: center;
   height: 25px;
 }
-.nav a.active {
+.nav a.active,
+.nav button.active {
   border-color: var(--pink);
   color: var(--pink);
   background: linear-gradient(#fc6da116, transparent);
@@ -751,9 +760,36 @@ button:disabled {
   border-radius: 5px;
   box-shadow: 0 0 17px #fc6da12e;
 }
-.nav a:hover {
+.nav a:hover,
+.nav button:hover {
   color: var(--pink);
 }
+.home-app-menu {
+  position: absolute;
+  right: max(14px, calc((100vw - 745px) / 2));
+  bottom: calc(100% + 8px);
+  width: min(310px, calc(100vw - 28px));
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 16px 35px #0008;
+  z-index: 20;
+}
+.home-app-menu a {
+  min-height: 46px;
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.home-app-menu a:hover { background: var(--line); }
 .page {
   flex: 1;
   overflow: auto;
@@ -1306,7 +1342,8 @@ input[type='checkbox'] {
     height: calc(58px + env(safe-area-inset-bottom));
     padding-inline: 3px;
   }
-  .nav a {
+  .nav a,
+  .nav button {
     font: 700 10px/1.1 "Inter Variable", system-ui, sans-serif;
     letter-spacing: 0;
     white-space: normal;

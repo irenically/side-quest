@@ -27,6 +27,7 @@ import {
   Sparkles,
   Target,
   Trophy,
+  UtensilsCrossed,
   Users,
   X,
 } from 'lucide-react'
@@ -323,6 +324,7 @@ export function App(
   const [draft, setDraft] = useState<Partial<Draft>>(emptyDraft)
   const [missionPicking, setPicking] = useState(false)
   const [basePicking, setBasePicking] = useState(false)
+  const [homeAppsOpen, setHomeAppsOpen] = useState(false)
   const [baseDraft, setBaseDraft] = useState<[number, number]>()
   const picking = missionPicking || basePicking
   const [camera, setCamera] = useState<[number, number]>()
@@ -1435,6 +1437,7 @@ export function App(
             end
             className={n.path === '/new' ? 'new-nav' : ''}
             onClick={() => {
+              setHomeAppsOpen(false)
               setPicking(false)
               setBasePicking(false)
               setSelected(undefined)
@@ -1447,16 +1450,15 @@ export function App(
             {t(n.label)}
           </NavLink>
         ))}
-        <a href={import.meta.env.BASE_URL + 'fellowship-of-the-cart/'}>
-          <span><ShoppingCart size={19} aria-hidden="true" /></span>
-          {t('Shopping list')}
-        </a>
-        {live && (
-          <a href={import.meta.env.BASE_URL + 'poka-svezhee/'}>
-            <span><Refrigerator size={19} aria-hidden="true" /></span>
-            {t('Supplies')}
-          </a>
-        )}
+        <button type="button" className={homeAppsOpen ? 'active' : ''} onClick={() => setHomeAppsOpen(!homeAppsOpen)} aria-expanded={homeAppsOpen}>
+          <span><UtensilsCrossed size={19} aria-hidden="true" /></span>
+          {t('Home apps')}
+        </button>
+        {homeAppsOpen && <div className="home-app-menu" aria-label={t('Home apps')}>
+          <a href={import.meta.env.BASE_URL + 'fellowship-of-the-cart/'}><ShoppingCart size={19} aria-hidden="true" />{t('Shopping list')}</a>
+          {live && <a href={import.meta.env.BASE_URL + 'poka-svezhee/'}><Refrigerator size={19} aria-hidden="true" />{t('Supplies')}</a>}
+          {live && <a href={import.meta.env.BASE_URL + 'recipe-book/'}><BookOpen size={19} aria-hidden="true" />{t('Recipe book')}</a>}
+        </div>}
       </nav>
       <AnimatePresence>
         {quickInvite && (

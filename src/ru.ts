@@ -421,6 +421,8 @@ export const russian: Readonly<Record<string, string>> = {
   'Your completed quests will appear here.': 'Здесь появятся твои выполненные задания.',
   'Shopping list': 'Список покупок',
   'Supplies': 'Запасы',
+  'Recipe book': 'Книга рецептов',
+  'Home apps': 'Дом',
   'Mission journal': 'Журнал заданий',
   'Allow notifications in your browser or device settings.':
     'Разреши уведомления в настройках браузера или устройства.',
