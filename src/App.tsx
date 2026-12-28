@@ -222,7 +222,7 @@ function Modal({
     }
   }, [])
   useEffect(() => {
-    if (view) dialog.current?.querySelector('header button')?.focus()
+    if (view) dialog.current?.querySelector<HTMLButtonElement>('header button')?.focus()
   }, [view])
   return (
     <motion.div

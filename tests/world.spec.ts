@@ -242,6 +242,7 @@ test('releases a private optional surprise that can be skipped without being off
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'My profile' }).click()
+  await page.getByRole('dialog', { name: 'My profile' }).getByRole('button', { name: 'Settings' }).click()
   await page.getByLabel('Demo date and time').fill('2027-01-06T10:59')
   const events = page.getByRole('checkbox', { name: 'Optional world events' })
   await events.click()

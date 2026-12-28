@@ -2761,7 +2761,7 @@ label.setting-toggle {
 .settings-sections .button[aria-pressed='true'] {
   color: var(--pink);
   border-color: var(--pink);
-  background: var(--sq-raised);
+  background: color-mix(in srgb, var(--pink) 14%, var(--panel));
 }
 .account-management-inline .dialog-actions {
   margin-top: 0;
