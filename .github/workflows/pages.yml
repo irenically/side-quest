@@ -35,7 +35,6 @@ jobs:
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           VITE_GAME_MODE: ${{ github.repository == 'irenically/side-quest' && 'live' || 'demo' }}
-          VITE_DEPLOY_REVISION: ${{ github.sha }}
           # These values are public client configuration. Forks default to demo.
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || (github.repository == 'irenically/side-quest' && 'https://mtlyacpmmjwvgbqcfvhu.supabase.co') || '' }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || (github.repository == 'irenically/side-quest' && 'sb_publishable_jMlUeRa8qgw3KKZFdogIIA_KyQa_8RM') || '' }}

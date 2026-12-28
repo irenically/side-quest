@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
@@ -78,6 +78,8 @@ import { MissionForm, type Draft } from './MissionForm'
 import { AppearanceSetting, categoryTone } from './appearance'
 import { Wordmark } from './Wordmark'
 import { SettingToggle } from './SettingToggle'
+
+const RecipeBookEmbedded = lazy(() => import('./RecipeBookEmbedded'))
 
 const stamp = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 const dateLabel = (d: string, locale: string) =>
@@ -1483,10 +1485,14 @@ export function App(
           <button type="button" onClick={() => setHomeApp(null)} aria-label={t('Close')}><X size={20} /></button>
         </div>
         <div className="home-app-frames">
-          {visitedHomeApps.map(app => <iframe
+          {visitedHomeApps.map(app => app === 'recipes'
+            ? <div key={app} className={'recipe-app-host' + (app === activeHomeApp ? ' active' : '')}>
+                <Suspense fallback={<p role="status">{t('Recipe book')}…</p>}><RecipeBookEmbedded /></Suspense>
+              </div>
+            : <iframe
             key={app}
-            title={t(app === 'cart' ? 'Shopping list' : app === 'supplies' ? 'Supplies' : 'Recipe book')}
-            src={import.meta.env.BASE_URL + (app === 'cart' ? 'fellowship-of-the-cart/' : app === 'supplies' ? 'poka-svezhee/' : `recipe-book/?v=${import.meta.env.VITE_DEPLOY_REVISION || 'dev'}`)}
+            title={t(app === 'cart' ? 'Shopping list' : 'Supplies')}
+            src={import.meta.env.BASE_URL + (app === 'cart' ? 'fellowship-of-the-cart/' : 'poka-svezhee/')}
             className={app === activeHomeApp ? 'active' : ''}
             onLoad={event => {
               const frame = event.currentTarget
