@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { householdClient, sharedConfiguration } from "./household";
 import {
   validateInput,
@@ -100,7 +101,10 @@ export function createRepository(householdSecret?: string): Repository {
     throw new Error(
       "Open a household invite link or create a household first.",
     );
-  const client = householdClient(householdSecret);
+  return sharedRepository(householdClient(householdSecret));
+}
+
+export function sharedRepository(client: SupabaseClient): Repository {
   async function check(
     result: PromiseLike<{ error: { message: string } | null }>,
   ) {

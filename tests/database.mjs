@@ -956,4 +956,54 @@ assert.ok(
 console.log(
   'Personal affinity verified: opt-in, Personal XP, private and opt-out behavior, crew isolation, recurrence.',
 )
+const cartMigration = (name) => readFileSync(new URL(
+  `../fellowship-of-the-cart/supabase/migrations/${name}`, import.meta.url,
+), 'utf8')
+await p.exec(cartMigration('202610150001_shopping_items.sql'))
+await p.exec(cartMigration('202610150003_households.sql'))
+const linkedCart = '202ae960-1a2a-487c-b59a-e7c942d1a97a'
+const linkedCrew = 'ffa9906a-22e1-43c7-bf28-26342cec0b12'
+const cartOne = 'b0000000-0000-4000-8000-000000000001'
+const cartTwo = 'b0000000-0000-4000-8000-000000000002'
+await p.exec(`
+  insert into auth.users (id) values ('${cartOne}'), ('${cartTwo}');
+  insert into public.profiles (id, display_name, nickname) values ('${cartOne}', 'Cart One', 'cartone'), ('${cartTwo}', 'Cart Two', 'carttwo');
+  insert into public.crews (id, name) values ('${linkedCrew}', 'The Outlaws');
+  insert into private.sq_accounts (user_id, nickname) values
+    ('${cartOne}', 'formalumas'), ('${cartTwo}', 'zhoraliutyj');
+  insert into public.crew_members (crew_id, player_id) values
+    ('${linkedCrew}', '${cartOne}'), ('${linkedCrew}', '${cartTwo}');
+  alter table cart_private.households add column slug text unique;
+  insert into cart_private.households (id, name, slug, secret_hash)
+    values ('${linkedCart}', 'Existing cart', 'the-order-of-the-empty-fridge', pg_catalog.sha256(pg_catalog.convert_to(repeat('a',64), 'UTF8')));
+  insert into public.shopping_items (household_id, name) values
+    ('${linkedCart}', 'Existing item'),
+    ((select id from original_household), 'Unrelated item');
+`)
+await p.exec(readFileSync(new URL('../supabase/migrations/20261228000000_cart_crew_sign_in.sql', import.meta.url), 'utf8'))
+await as(cartOne)
+assert.equal(await scalar("select public.sq_cart_open()->>'id'"), linkedCart)
+assert.equal(await scalar('select count(*) from public.shopping_items'), 1)
+const cartItem = await scalar("insert into public.shopping_items(name) values ('Added by Nova') returning id")
+await as(cartTwo)
+assert.equal(await scalar("select public.sq_cart_open()->>'id'"), linkedCart)
+assert.equal(await scalar('select count(*) from public.shopping_items'), 2)
+assert.equal(await scalar('update public.shopping_items set is_purchased=true where id=$1 returning is_purchased', [cartItem]), true)
+await assert.rejects(scalar("insert into public.shopping_items(name,household_id) values ('Denied',$1) returning id", [linkedCart]))
+await as(third)
+assert.equal(await scalar('select public.sq_cart_open()'), null)
+assert.equal(await scalar('select count(*) from public.shopping_items'), 0)
+await assert.rejects(scalar("insert into public.shopping_items(name) values ('Denied') returning id"))
+assert.equal(await scalar('with changed as (delete from public.shopping_items where id=$1 returning id) select count(*) from changed', [cartItem]), 0)
+await p.exec(`reset role;
+  select set_config('test.subject','',false);
+  select set_config('request.headers',json_build_object('x-household-key',repeat('a',64))::text,false);
+  set role anon;`)
+assert.equal(await scalar('select count(*) from public.shopping_items'), 2)
+assert.ok(await scalar("insert into public.shopping_items(name) values ('Legacy login') returning id"))
+await assert.rejects(scalar('select public.sq_cart_open()'))
+await p.exec(`reset role; delete from public.crew_members where crew_id='${linkedCrew}' and player_id='${cartTwo}';`)
+await as(cartTwo)
+assert.equal(await scalar('select count(*) from public.shopping_items'), 0)
+console.log('Cart sign-in verified: both crew members, outsider isolation, membership revocation, and legacy access.')
 await p.close()
