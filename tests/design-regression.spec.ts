@@ -9,7 +9,11 @@ test('keeps map controls and form fields usable at 320px', async ({ page }) => {
   const expand = page.getByRole('button', { name: 'Развернуть карту' })
   await expect(page.locator('.tracked')).toBeVisible()
   expect((await page.locator('.map-frame').boundingBox())?.height).toBeLessThan(350)
-  await expect(page.getByRole('navigation', { name: 'Главное меню' }).getByRole('link')).toHaveCount(3)
+  const primaryNav = page.getByRole('navigation', { name: 'Главное меню' })
+  await expect(primaryNav.getByRole('link')).toHaveCount(4)
+  const shopping = primaryNav.getByRole('link', { name: 'Список покупок' })
+  await expect(shopping).toBeVisible()
+  await expect(shopping).toHaveAttribute('href', /\/fellowship-of-the-cart\/$/)
   await expand.click()
   await page.getByRole('button', { name: 'Свернуть карту' }).click()
 
@@ -26,6 +30,7 @@ test('keeps map controls and form fields usable at 320px', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Мой профиль' }).click()
   const profile = page.getByRole('main')
+  await expect(profile.getByRole('link', { name: 'Список покупок' })).toHaveCount(0)
   await expect(profile.getByRole('link', { name: 'Команда' })).toBeVisible()
   await expect(profile.getByRole('link', { name: 'Репутация' })).toBeVisible()
   await expect(profile.getByLabel('Язык')).toHaveCount(0)

@@ -1209,9 +1209,6 @@ export function App(
                 </div>
               </section>
               <div className="profile-page-links">
-                <a className="button" href={import.meta.env.BASE_URL + 'fellowship-of-the-cart/'}>
-                  <ShoppingCart size={18} aria-hidden="true" /> {t('Shopping list')}
-                </a>
                 <Link className="button" to="/profile/help"><BookOpen size={18} aria-hidden="true" /> {t('Help')}</Link>
                 {!live && other && (
                   <button className="button" type="button" onClick={switchPlayer}>
@@ -1534,6 +1531,10 @@ export function App(
             {t(n.label)}
           </NavLink>
         ))}
+        <a href={import.meta.env.BASE_URL + 'fellowship-of-the-cart/'}>
+          <span><ShoppingCart size={19} aria-hidden="true" /></span>
+          {t('Shopping list')}
+        </a>
       </nav>
       <AnimatePresence>
         {quickInvite && (
