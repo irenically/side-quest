@@ -21,6 +21,7 @@ import {
   Map as MapIcon,
   MapPin,
   Plus,
+  Refrigerator,
   Settings2,
   ShoppingCart,
   Sparkles,
@@ -65,7 +66,7 @@ import { invitationLink } from './invitations'
 import { SetupGuide } from './SetupGuide'
 import { PushSettings } from './PushSettings'
 import { ProfileEditor } from './ProfileEditor'
-import { Birthdays } from './Birthdays'
+import { Birthdays } from './CrewBirthdays'
 import { MissionMemories } from './MissionMemories'
 import { canWriteMemory, demoMemoryAccess } from './memories'
 import { RapportPanel } from './RapportPanel'
@@ -1450,6 +1451,12 @@ export function App(
           <span><ShoppingCart size={19} aria-hidden="true" /></span>
           {t('Shopping list')}
         </a>
+        {live && (
+          <a href={import.meta.env.BASE_URL + 'poka-svezhee/'}>
+            <span><Refrigerator size={19} aria-hidden="true" /></span>
+            {t('Supplies')}
+          </a>
+        )}
       </nav>
       <AnimatePresence>
         {quickInvite && (

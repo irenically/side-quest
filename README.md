@@ -76,6 +76,8 @@ Use `PLAYWRIGHT_CHROMIUM_EXECUTABLE` for an existing Chromium install. Set `SIDE
 
 The Pages workflow uses the configured public Supabase URL and publishable key when available and publishes `dist/` on pushes to `main`. In a new repository, set **Settings → Pages → Source** to **GitHub Actions**. Builds under a repository path use hash routing so bookmarked screens reload on GitHub Pages. To build for a repository path locally, run `VITE_GAME_MODE=demo npm run build -- --base /side-quest/`.
 
+The workflow also builds the shopping list from `fellowship-of-the-cart/` and the food inventory from `poka-svezhee/` into their own paths under the same Pages site. The inventory uses Side Quest sign-in and shares its contents with the signed-in crew. Apply `supabase/migrations/20261228103858_crew_inventory.sql` to a new Side Quest database before publishing the inventory app; the Pages workflow does not run database migrations.
+
 ### Add Side Quest to your home screen
 
 - **iPhone or iPad**. Open Side Quest in Safari, tap **Share → Add to Home Screen → Add**. If Safari shows **Open as Web App**, leave it on. Launch Side Quest from its new icon. Web Push needs iOS or iPadOS 16.4 or later.

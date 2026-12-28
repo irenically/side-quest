@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Cake, Pencil, Plus } from 'lucide-react'
 import { daysInBirthdayMonth, upcomingBirthday, type Birthday, type BirthdayEdit } from './birthdays'
-import { LithuanianCalendar } from './LithuanianCalendar'
+import { LithuanianCalendar } from './CrewLithuanianCalendar'
 import { lithuanianHolidayNames, type LithuanianHoliday } from './lithuanianCalendar'
 import { useLocale } from './locale'
 

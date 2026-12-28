@@ -1,0 +1,28 @@
+{
+  "name": "srok-v-poryadke",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc -b && vite build --configLoader runner",
+    "test:dates": "node --experimental-strip-types --test tests/*.test.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/material": "^7.3.2",
+    "@supabase/supabase-js": "2.81.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "@zxing/browser": "^0.2.1",
+    "lucide-react": "0.468.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tesseract.js": "6.0.1",
+    "typescript": "~5.9.3",
+    "vite": "^7.1.0"
+  }
+}

@@ -26,6 +26,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             fellowship-of-the-cart/package-lock.json
+            poka-svezhee/package-lock.json
       - uses: actions/configure-pages@v5
         id: pages
       - run: npm ci
@@ -49,6 +50,16 @@ jobs:
           VITE_SIDE_QUEST_SIGN_IN: ${{ github.repository == 'irenically/side-quest' && 'true' || 'false' }}
           VITE_SUPABASE_URL: ${{ github.repository == 'irenically/side-quest' && 'https://mtlyacpmmjwvgbqcfvhu.supabase.co' || '' }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ github.repository == 'irenically/side-quest' && 'sb_publishable_jMlUeRa8qgw3KKZFdogIIA_KyQa_8RM' || '' }}
+      - name: Build Poka Svezhee
+        working-directory: poka-svezhee
+        run: |
+          npm ci
+          npm run test:dates
+          npm run build -- --base "${PAGES_BASE_PATH%/}/poka-svezhee/" --outDir ../dist/poka-svezhee --emptyOutDir
+        env:
+          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || (github.repository == 'irenically/side-quest' && 'https://mtlyacpmmjwvgbqcfvhu.supabase.co') || '' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || (github.repository == 'irenically/side-quest' && 'sb_publishable_jMlUeRa8qgw3KKZFdogIIA_KyQa_8RM') || '' }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

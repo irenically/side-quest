@@ -420,6 +420,7 @@ export const russian: Readonly<Record<string, string>> = {
   'Recently completed': 'Недавно выполнено',
   'Your completed quests will appear here.': 'Здесь появятся твои выполненные задания.',
   'Shopping list': 'Список покупок',
+  'Supplies': 'Запасы',
   'Mission journal': 'Журнал заданий',
   'Allow notifications in your browser or device settings.':
     'Разреши уведомления в настройках браузера или устройства.',

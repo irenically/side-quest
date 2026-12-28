@@ -32,7 +32,7 @@ test('keeps map controls and form fields usable at 320px', async ({ page }) => {
   const profile = page.getByRole('main')
   await expect(profile.getByRole('link', { name: 'Список покупок' })).toHaveCount(0)
   await expect(profile.getByRole('link', { name: 'Команда' })).toBeVisible()
-  await expect(profile.getByRole('link', { name: 'Репутация' })).toBeVisible()
+  await expect(profile.getByRole('heading', { name: 'Репутация' })).toBeVisible()
   await expect(profile.getByLabel('Язык')).toHaveCount(0)
   await profile.getByRole('link', { name: 'Настройки' }).click()
   const quietFields = page.locator('.gameplay-quiet-hours input')
