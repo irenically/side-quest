@@ -1486,7 +1486,7 @@ export function App(
           {visitedHomeApps.map(app => <iframe
             key={app}
             title={t(app === 'cart' ? 'Shopping list' : app === 'supplies' ? 'Supplies' : 'Recipe book')}
-            src={import.meta.env.BASE_URL + (app === 'cart' ? 'fellowship-of-the-cart/' : app === 'supplies' ? 'poka-svezhee/' : 'recipe-book/')}
+            src={import.meta.env.BASE_URL + (app === 'cart' ? 'fellowship-of-the-cart/' : app === 'supplies' ? 'poka-svezhee/' : `recipe-book/?v=${import.meta.env.VITE_DEPLOY_REVISION || 'dev'}`)}
             className={app === activeHomeApp ? 'active' : ''}
             onLoad={event => {
               const frame = event.currentTarget
