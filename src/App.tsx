@@ -40,7 +40,6 @@ import {
   type OrganizerAction,
   changeRapportConsent,
   requestHasRapportPenalties,
-  rapportScore,
   categories,
   petTitle,
   levelFor,
@@ -304,7 +303,7 @@ export function App(
   }, [live, navigate])
   const profilePath = url.pathname === '/crew'
     ? url.hash === '#birthdays' && live ? '/profile/dates' : '/profile/crew'
-    : url.pathname === '/reputation' ? '/profile/reputation' : url.pathname
+    : url.pathname === '/reputation' || url.pathname === '/profile/reputation' ? '/profile' : url.pathname
   const inProfile = profilePath === '/profile' || profilePath.startsWith('/profile/')
   const pageBody = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -714,12 +713,6 @@ export function App(
     setToast(t('Now playing as {name}', { name: t(other.name) }))
     if (profilePath === '/profile') navigate(url.state?.returnTo ?? '/')
   }
-  const recentMissions = game.awards.slice().reverse()
-    .filter((award) => award.player === player.id && award.kind !== 'organization')
-    .flatMap((award) => {
-      const completed = missions.find((entry) => entry.id === award.mission)
-      return completed ? [{ mission: completed, xp: award.xp }] : []
-    }).slice(0, 3)
   const settingsContent = (
     <>
       {live && (
@@ -1148,7 +1141,6 @@ export function App(
                   { path: '/profile', label: 'Overview', icon: Users },
                   { path: '/profile/crew', label: 'Crew', icon: Users },
                   ...(live ? [{ path: '/profile/dates', label: 'Important dates', icon: CalendarDays }] : []),
-                  { path: '/profile/reputation', label: 'Reputation', icon: Trophy },
                   { path: '/profile/settings', label: 'Settings', icon: Settings2 },
                 ].map(({ path, label, icon: Icon }) => (
                   <Link key={path} to={path} aria-current={profilePath === path ? 'page' : undefined}>
@@ -1164,7 +1156,7 @@ export function App(
                 {avatarFor(player.id)}
                 <div>
                   <strong>{displayName(player.name)}</strong>
-                  <small>{t('LEVEL')} {level} · {xp} XP</small>
+                  <small>{t('LEVEL')} {level} · {xp} {t('lifetime XP ·')} {250 - (xp % 250)} {t('XP to next level')}</small>
                   <progress aria-label={t('XP to next level')} value={xp % 250} max={250} />
                 </div>
                 {ownProfile && (
@@ -1174,37 +1166,83 @@ export function App(
                 )}
               </section>
               <section className="profile-page-section">
-                <h2>{t('Recently completed')}</h2>
-                {recentMissions.length ? (
-                  <ul className="profile-recent">
-                    {recentMissions.map(({ mission: entry, xp: reward }) => (
-                      <li key={entry.id}>
-                        <button className="contact-card" type="button" onClick={() => open(entry)}>
-                          <CircleCheck size={18} aria-hidden="true" />
-                          <span>{entry.title}</span>
-                          <strong>+{reward} XP</strong>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : <p className="empty">{t('Your completed quests will appear here.')}</p>}
-              </section>
-              <section className="profile-page-section">
-                <h2>{live?.crew.name ?? t('Crew')}</h2>
-                <div className="profile-members">
-                  {recipients.map((member) => (
-                    <Link key={member.id} className="contact-card" to="/profile/reputation">
-                      {avatarFor(member.id)}
-                      <span>
-                        <strong>{displayName(member.name)}</strong>
-                        <small>{t('You')} → {displayName(member.name)} · {rapportScore(game, player.id, member.id, now)}%</small>
-                        <small>{displayName(member.name)} → {t('You')} · {rapportScore(game, member.id, player.id, now)}%</small>
-                      </span>
-                      <ChevronRight size={17} aria-hidden="true" />
-                    </Link>
-                  ))}
-                  {!recipients.length && <Link className="button" to="/profile/crew">{t('Crew')}</Link>}
+                <h2>{t('Reputation')}</h2>
+                <div className="page-grid">
+                  {Object.entries(categories)
+                    .filter(([id]) => id !== 'mystery')
+                    .map(([id, c]) => {
+                      const earned = game.awards
+                        .filter(
+                          (a, i, all) =>
+                            a.category === id &&
+                            (id === 'crew'
+                              ? all.findIndex((x) => x.mission === a.mission) === i
+                              : a.player === player.id),
+                        )
+                        .reduce((n, a) => n + a.xp, 0)
+                      return (
+                        <div className="reputation-bar" key={id} style={tint(id as Category)}>
+                          <CategoryIcon category={id as Category} />
+                          <strong>
+                            {t(c.label)}
+                            {' ' + t('· LVL') + ' '}
+                            {levelFor(earned)}
+                          </strong>
+                          <small>
+                            {earned}
+                            {' ' + t('XP')}
+                          </small>
+                          <span className="xp-track">
+                            <i style={{ width: (earned % 250) / 2.5 + '%' }} />
+                          </span>
+                        </div>
+                      )
+                    })}
                 </div>
+                <RapportPanel
+                  game={game}
+                  now={now}
+                  contacts={players
+                    .filter((contact) => contact.id !== player.id)
+                    .map((contact) => ({ id: contact.id, name: displayName(contact.name) }))}
+                  onConsent={async (id, enabled) => {
+                    if (live) await live.setRapportConsent(id, enabled)
+                    else update((current) => changeRapportConsent(current, id, enabled))
+                  }}
+                />
+                <AchievementGallery game={game} />
+                {game.awards.some((award) => award.player === player.id) && (
+                  <>
+                    <h2 className="subhead">{t('XP HISTORY')}</h2>
+                    <div className="page-grid">
+                      {game.awards
+                        .filter((award) => award.player === player.id)
+                        .slice()
+                        .reverse()
+                        .map((award) => (
+                          <div className="achievement" key={award.id} style={tint(award.category)}>
+                            <CategoryIcon category={award.category} />
+                            <span>
+                              <strong>
+                                {missions.find((m) => m.id === award.mission)?.title || t('Mission')}
+                              </strong>
+                              <small>
+                                {t(
+                                  award.kind === 'organization'
+                                    ? 'Organization XP'
+                                    : categories[award.category].label,
+                                )}
+                              </small>
+                            </span>
+                            <b>
+                              +{award.xp}
+                              {' ' + t('XP')}
+                            </b>
+                          </div>
+                        ))}
+                    </div>
+                  </>
+                )}
               </section>
               <div className="profile-page-links">
                 <Link className="button" to="/profile/help"><BookOpen size={18} aria-hidden="true" /> {t('Help')}</Link>
@@ -1378,113 +1416,6 @@ export function App(
                   save={live.saveBirthday}
                   remove={live.removeBirthday}
                 />
-              )}
-            </>
-          )}
-          {profilePath === '/profile/reputation' && (
-            <>
-              <div className="page-head">
-                <div className="eyebrow">
-                  <i />
-                  {' ' + t('PLAYER PROGRESSION')}
-                </div>
-                <h2>{t('Reputation')}</h2>
-                <p>{t('A record of the good things you’ve done.')}</p>
-              </div>
-              <div className="rep-summary">
-                {avatarFor(player.id)}
-                <div>
-                  <strong>
-                    {displayName(player.name)}
-                    {' ' + t('· LEVEL') + ' '}
-                    {level}
-                  </strong>
-                  <small>
-                    {xp}
-                    {' ' + t('lifetime XP ·') + ' '}
-                    {250 - (xp % 250)}
-                    {' ' + t('XP to next level')}
-                  </small>
-                  <span className="xp-track">
-                    <i style={{ width: (xp % 250) / 2.5 + '%' }} />
-                  </span>
-                </div>
-              </div>
-              <div className="page-grid">
-                {Object.entries(categories)
-                  .filter(([id]) => id !== 'mystery')
-                  .map(([id, c]) => {
-                    const earned = game.awards
-                      .filter(
-                        (a, i, all) =>
-                          a.category === id &&
-                          (id === 'crew'
-                            ? all.findIndex((x) => x.mission === a.mission) === i
-                            : a.player === player.id),
-                      )
-                      .reduce((n, a) => n + a.xp, 0)
-                    return (
-                      <div className="reputation-bar" key={id} style={tint(id as Category)}>
-                        <CategoryIcon category={id as Category} />
-                        <strong>
-                          {t(c.label)}
-                          {' ' + t('· LVL') + ' '}
-                          {levelFor(earned)}
-                        </strong>
-                        <small>
-                          {earned}
-                          {' ' + t('XP')}
-                        </small>
-                        <span className="xp-track">
-                          <i style={{ width: (earned % 250) / 2.5 + '%' }} />
-                        </span>
-                      </div>
-                    )
-                  })}
-              </div>
-              <RapportPanel
-                game={game}
-                now={now}
-                contacts={players
-                  .filter((contact) => contact.id !== player.id)
-                  .map((contact) => ({ id: contact.id, name: displayName(contact.name) }))}
-                onConsent={async (id, enabled) => {
-                  if (live) await live.setRapportConsent(id, enabled)
-                  else update((current) => changeRapportConsent(current, id, enabled))
-                }}
-              />
-              <AchievementGallery game={game} />
-              {game.awards.some((award) => award.player === player.id) && (
-                <>
-                  <h2 className="subhead">{t('XP HISTORY')}</h2>
-                  <div className="page-grid">
-                    {game.awards
-                      .filter((award) => award.player === player.id)
-                      .slice()
-                      .reverse()
-                      .map((award) => (
-                        <div className="achievement" key={award.id} style={tint(award.category)}>
-                          <CategoryIcon category={award.category} />
-                          <span>
-                            <strong>
-                              {missions.find((m) => m.id === award.mission)?.title || t('Mission')}
-                            </strong>
-                            <small>
-                              {t(
-                                award.kind === 'organization'
-                                  ? 'Organization XP'
-                                  : categories[award.category].label,
-                              )}
-                            </small>
-                          </span>
-                          <b>
-                            +{award.xp}
-                            {' ' + t('XP')}
-                          </b>
-                        </div>
-                      ))}
-                  </div>
-                </>
               )}
             </>
           )}

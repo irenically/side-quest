@@ -2831,8 +2831,6 @@ label.setting-toggle {
   background: var(--sq-raised);
 }
 .profile-page-content,
-.profile-members,
-.profile-recent,
 .profile-page-links {
   display: grid;
   gap: 8px;
@@ -2855,17 +2853,6 @@ label.setting-toggle {
 .profile-page .profile-edit-action {
   flex-basis: 100%;
   width: max-content;
-}
-.profile-recent {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.profile-recent button { width: 100%; }
-.profile-recent button > strong {
-  color: var(--peach);
-  font: 700 12px var(--tech);
-  white-space: nowrap;
 }
 .profile-page-links {
   display: flex;
