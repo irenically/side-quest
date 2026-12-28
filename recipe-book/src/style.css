@@ -41,6 +41,11 @@
   --sq-peach: #80500b;
   color-scheme: light;
 }
+:root:not([data-theme='light']) {
+  color-scheme: dark;
+  color: var(--sq-text);
+  background: var(--sq-canvas);
+}
 body { font-family: 'Inter Variable', Inter, system-ui, sans-serif; }
 h1, h2, h3, .brand {
   font-family: 'Barlow Condensed', 'Inter Variable', sans-serif;
