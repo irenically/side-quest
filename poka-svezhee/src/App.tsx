@@ -12,7 +12,7 @@ import { deleteCloudItem, loadCloudInventory, saveCloudItem, type DateKind, type
 import { supabase } from './supabase'
 import { findProduce, reviewDate } from './produce'
 
-const sideQuestUrl = new URL('../', window.location.origin + import.meta.env.BASE_URL).href
+const sideQuestUrl = new URL(import.meta.env.BASE_URL.includes('/poka-svezhee/') ? '../' : './', window.location.origin + import.meta.env.BASE_URL).href
 function dayOffset(date: string) {
   const today = new Date(); today.setHours(0, 0, 0, 0)
   return Math.round((new Date(`${date}T00:00:00`).getTime() - today.getTime()) / 86400000)
@@ -29,7 +29,7 @@ function dateLabel(item: Item) {
   return `${prefix} ${new Intl.DateTimeFormat('lt-LT', { day: 'numeric', month: 'numeric', year: 'numeric' }).format(new Date(`${item.date}T00:00:00`))}`
 }
 
-export function App() {
+export function App({ onBack }: { onBack?: () => void } = {}) {
   const [items, setItems] = useState<Item[]>([])
   const [known, setKnown] = useState<Record<string, string>>({})
   const [place, setPlace] = useState<Place | 'all'>('all')
@@ -244,12 +244,12 @@ export function App() {
 
   if (!authReady || !userId) return <div className="app-shell">
     <header className="site-header"><div className="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div><div className="brand">пока<br/>свежее<span>.</span></div></header>
-    <main><Paper className="auth-gate" elevation={0}><Typography variant="h3" component="h1">Общий холодильник<br/><em>под присмотром</em></Typography><Typography color="text.secondary" sx={{ my: 3 }}>Войди в Side Quest, чтобы открыть запасы своей команды.</Typography>{authReady ? <Button variant="contained" href={sideQuestUrl}>Открыть Side Quest</Button> : <Typography role="status">Проверяем вход…</Typography>}</Paper></main>
+    <main><Paper className="auth-gate" elevation={0}><Typography variant="h3" component="h1">Общий холодильник<br/><em>под присмотром</em></Typography><Typography color="text.secondary" sx={{ my: 3 }}>Войди в Side Quest, чтобы открыть запасы своей команды.</Typography>{authReady ? <Button variant="contained" href={onBack ? undefined : sideQuestUrl} onClick={onBack}>Открыть Side Quest</Button> : <Typography role="status">Проверяем вход…</Typography>}</Paper></main>
   </div>
 
   if (!cloudLoaded || !crew) return <div className="app-shell">
     <header className="site-header"><div className="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div><div className="brand">пока<br/>свежее<span>.</span></div></header>
-    <main><Paper className="auth-gate" elevation={0}><Typography variant="h3" component="h1">Запасы команды</Typography><Typography color="text.secondary" sx={{ my: 3 }}>{cloudError || (cloudLoaded ? 'Присоединись к команде в Side Quest, чтобы вести общие запасы.' : 'Загружаем запасы команды…')}</Typography><Button variant="contained" href={sideQuestUrl}>Открыть Side Quest</Button></Paper></main>
+    <main><Paper className="auth-gate" elevation={0}><Typography variant="h3" component="h1">Запасы команды</Typography><Typography color="text.secondary" sx={{ my: 3 }}>{cloudError || (cloudLoaded ? 'Присоединись к команде в Side Quest, чтобы вести общие запасы.' : 'Загружаем запасы команды…')}</Typography><Button variant="contained" href={onBack ? undefined : sideQuestUrl} onClick={onBack}>Открыть Side Quest</Button></Paper></main>
   </div>
 
   return <div className="app-shell">
@@ -266,7 +266,7 @@ export function App() {
     <Popover open={profileOpen} anchorEl={profileAnchorRef.current} onClose={() => setProfileOpen(false)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }} slotProps={{ paper: { sx: { width: 360, maxWidth: 'calc(100vw - 32px)', p: 2.5, mt: 1, bgcolor: '#f7f8f1' } } }}>
       <Typography variant="h6" fontWeight={800}>{crew.name}</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ my: 2 }}>Запасы доступны участникам твоей команды Side Quest.</Typography>
-      <Button href={sideQuestUrl} size="small">Открыть Side Quest</Button>
+      <Button href={onBack ? undefined : sideQuestUrl} onClick={onBack} size="small">Открыть Side Quest</Button>
     </Popover>
     <Dialog open={!!editing} onClose={close} fullWidth maxWidth="sm" aria-labelledby="dialog-title"><DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}><Box><Typography id="dialog-title" variant="h6" fontWeight={800}>{editing === 'new' ? (itemPlace === 'medicine' ? 'Добавить в аптечку' : 'Добавить продукт') : (itemPlace === 'medicine' ? 'Изменить в аптечке' : 'Изменить продукт')}</Typography><Typography variant="body2" color="text.secondary">Пара деталей — и он под присмотром.</Typography></Box><IconButton onClick={close} aria-label="Закрыть"><X size={20} /></IconButton></DialogTitle><DialogContent><Stack component="form" onSubmit={save} spacing={2.5} pt={1}>
       <Paper variant="outlined" sx={{ p: 2, bgcolor: '#f0f5e8' }}>

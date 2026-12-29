@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import CssBaseline from "@mui/material/CssBaseline";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 
@@ -121,9 +121,12 @@ export const theme = createTheme({
     },
   },
 });
-export function AppTheme({ children }: { children: ReactNode }) {
+export function AppTheme({ children, portalContainer }: { children: ReactNode; portalContainer?: HTMLElement }) {
+  const activeTheme = useMemo(() => portalContainer
+    ? createTheme(theme, { components: { MuiMenu: { defaultProps: { container: portalContainer } } } })
+    : theme, [portalContainer]);
   return (
-    <ThemeProvider theme={theme}>
+    <ThemeProvider theme={activeTheme}>
       <CssBaseline enableColorScheme />
       {children}
     </ThemeProvider>

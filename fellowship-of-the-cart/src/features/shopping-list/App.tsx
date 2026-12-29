@@ -1,4 +1,5 @@
 import { AppLayout } from "../../components/AppLayout";
+import { cartAssetBase } from "../../lib/assetBase";
 import {
   useCallback,
   useEffect,
@@ -230,7 +231,7 @@ export function App({
           <div className="empty empty-list">
             <img
               className="empty-emblem"
-              src={`${import.meta.env.BASE_URL}assets/Golden Cart Botanical Emblem.png`}
+              src={`${cartAssetBase}assets/Golden Cart Botanical Emblem.png`}
               alt=""
               aria-hidden="true"
               width="1536"
@@ -265,7 +266,7 @@ export function App({
                       <h3 className="group-heading">
                         <img
                           className="botanical-sprig"
-                          src={`${import.meta.env.BASE_URL}assets/Watercolor Three-Leaf Botanical Sprig.png`}
+                          src={`${cartAssetBase}assets/Watercolor Three-Leaf Botanical Sprig.png`}
                           alt=""
                           aria-hidden="true"
                           width="34"

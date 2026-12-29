@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cartAssetBase } from "../lib/assetBase";
 
 export function AppLayout({
   children,
@@ -18,7 +19,7 @@ export function AppLayout({
         <header className="brand">
           <div className="crest" aria-hidden="true">
             <img
-              src={`${import.meta.env.BASE_URL}assets/Golden Cart and Olive Branch Ornament.png`}
+              src={`${cartAssetBase}assets/Golden Cart and Olive Branch Ornament.png`}
               alt=""
               width="2172"
               height="724"

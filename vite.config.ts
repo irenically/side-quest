@@ -27,6 +27,7 @@ function offlineAssets(): Plugin {
 }
 export default defineConfig({
   plugins: [react(), tailwind(), offlineAssets()],
+  resolve: { dedupe: ['react', 'react-dom', '@emotion/react', '@emotion/styled', '@emotion/cache'] },
   build: {
     rollupOptions: { output: { manualChunks: (id) => (id.includes('maplibre-gl') ? 'map' : undefined) } },
   },

@@ -30,6 +30,8 @@ jobs:
       - uses: actions/configure-pages@v5
         id: pages
       - run: npm ci
+      - run: npm ci --prefix fellowship-of-the-cart
+      - run: npm ci --prefix poka-svezhee
       - run: npm run lint && npm run typecheck && npm test && npm run test:db
       - run: npm run build -- --base "${PAGES_BASE_PATH%/}/"
         env:
@@ -41,7 +43,6 @@ jobs:
       - name: Build Fellowship of the Cart
         working-directory: fellowship-of-the-cart
         run: |
-          npm ci
           npm run lint
           npm test
           npm run build -- --base "${PAGES_BASE_PATH%/}/fellowship-of-the-cart/" --outDir ../dist/fellowship-of-the-cart --emptyOutDir
@@ -53,7 +54,6 @@ jobs:
       - name: Build Poka Svezhee
         working-directory: poka-svezhee
         run: |
-          npm ci
           npm run test:dates
           npm run build -- --base "${PAGES_BASE_PATH%/}/poka-svezhee/" --outDir ../dist/poka-svezhee --emptyOutDir
         env:

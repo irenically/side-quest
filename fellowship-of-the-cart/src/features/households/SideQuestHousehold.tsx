@@ -12,11 +12,11 @@ type State =
   | { status: "loading" | "signed-out" | "unlinked" | "error" }
   | { status: "ready"; household: Household };
 
-export function SideQuestHousehold({ client }: { client: SupabaseClient }) {
+export function SideQuestHousehold({ client, sideQuestUrl, onBack }: { client: SupabaseClient; sideQuestUrl?: string; onBack?: () => void }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [repository] = useState(() => sharedRepository(client));
   const [retry, setRetry] = useState(0);
-  const sideQuest = new URL("../", window.location.href).href;
+  const sideQuest = sideQuestUrl ?? new URL("../", window.location.href).href;
 
   useEffect(() => {
     let current = 0;
@@ -55,7 +55,7 @@ export function SideQuestHousehold({ client }: { client: SupabaseClient }) {
         householdControls={
           <div className="household-header-row">
             <span className="household-name">{state.household.name}</span>
-            <Button component="a" href={sideQuest}>Back to Side Quest</Button>
+            <Button component={onBack ? 'button' : 'a'} href={onBack ? undefined : sideQuest} onClick={onBack}>Back to Side Quest</Button>
           </div>
         }
       />
@@ -73,7 +73,7 @@ export function SideQuestHousehold({ client }: { client: SupabaseClient }) {
             <Button onClick={() => { setState({ status: "loading" }); setRetry(retry + 1); }}>Try again</Button>
           </>
         )}
-        <Button component="a" href={sideQuest}>Open Side Quest</Button>
+        <Button component={onBack ? 'button' : 'a'} href={onBack ? undefined : sideQuest} onClick={onBack}>Open Side Quest</Button>
       </section>
     </AppLayout>
   );

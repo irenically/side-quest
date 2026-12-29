@@ -10,6 +10,7 @@ export default tseslint.config(
       '.agents/**',
       'design-system/**',
       'fellowship-of-the-cart/**',
+      'poka-svezhee/dist/**',
     ],
   },
   ...tseslint.configs.recommended,
