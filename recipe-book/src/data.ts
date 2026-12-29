@@ -31,23 +31,29 @@ export async function loadCrew(userId: string) {
 }
 
 export async function loadRecipes(crewId: string, userId: string) {
-  const { data, error } = await supabase.from('recipe_book_recipes')
+  const recipesRequest = supabase.from('recipe_book_recipes')
     .select('*, ingredients:recipe_book_ingredients(id,position,name,quantity,unit), steps:recipe_book_steps(id,position,instruction)')
     .eq('crew_id', crewId).order('created_at', { ascending: false })
-  check(error)
-  const { data: favorites, error: favoriteError } = await supabase.from('recipe_book_favorites')
+  const favoritesRequest = supabase.from('recipe_book_favorites')
     .select('recipe_id').eq('player_id', userId).eq('crew_id', crewId)
+  const [{ data, error }, { data: favorites, error: favoriteError }] = await Promise.all([recipesRequest, favoritesRequest])
+  check(error)
   check(favoriteError)
   const recipes = (data || []) as Recipe[]
-  await Promise.all(recipes.map(async recipe => {
+  for (const recipe of recipes) {
     recipe.ingredients.sort((a, b) => a.position - b.position)
     recipe.steps.sort((a, b) => a.position - b.position)
-    if (recipe.photo_path) {
-      const { data: signed } = await supabase.storage.from('recipe-book').createSignedUrl(recipe.photo_path, 3600)
-      recipe.photo_url = signed?.signedUrl
-    }
-  }))
-  return { recipes, favorites: new Set((favorites || []).map(row => row.recipe_id as string)) }
+  }
+  const withPhotos = recipes.filter(recipe => recipe.photo_path)
+  const photosReady = withPhotos.length
+    ? supabase.storage.from('recipe-book').createSignedUrls(withPhotos.map(recipe => recipe.photo_path!), 3600)
+      .then(({ data: signed }) => {
+        const urls = new Map(signed?.map(item => [item.path, item.signedUrl]))
+        return withPhotos.map(recipe => ({ id: recipe.id, url: urls.get(recipe.photo_path!) ?? undefined }))
+      })
+      .catch(() => [] as { id: string; url?: string }[])
+    : Promise.resolve([] as { id: string; url?: string }[])
+  return { recipes, favorites: new Set((favorites || []).map(row => row.recipe_id as string)), photosReady }
 }
 
 export async function setFavorite(recipe: Recipe, userId: string, favorite: boolean) {

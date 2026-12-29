@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Clock3, Heart, Pencil, Plus, Search, Trash2, Upload, Users, UtensilsCrossed } from 'lucide-react'
 import { deleteRecipe, loadCrew, loadRecipes, saveRecipe, setFavorite, supabase, uploadPhoto, type Ingredient, type Recipe, type RecipeDraft } from './data'
 import { RecipeImporter, parseRecipeJson } from './RecipeImporter'
@@ -50,13 +50,13 @@ function RecipeEditor({ recipe, onCancel, onSave }: { recipe?: Recipe; onCancel:
   </form>
 }
 
-export function RecipeBookApp({ themeElement = document.documentElement, active = true }: { themeElement?: HTMLElement; active?: boolean }) {
-  const [userId, setUserId] = useState<string | null>(null)
-  const [authReady, setAuthReady] = useState(false)
-  const [crew, setCrew] = useState<{ id: string; name: string } | null>(null)
+export function RecipeBookApp({ themeElement = document.documentElement, active = true, embeddedAccess }: { themeElement?: HTMLElement; active?: boolean; embeddedAccess?: { userId: string; crew: { id: string; name: string } } }) {
+  const [userId, setUserId] = useState<string | null>(embeddedAccess?.userId ?? null)
+  const [authReady, setAuthReady] = useState(!!embeddedAccess)
+  const [crew, setCrew] = useState<{ id: string; name: string } | null>(embeddedAccess?.crew ?? null)
   const [recipes, setRecipes] = useState<Recipe[]>([])
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [tag, setTag] = useState('')
@@ -64,6 +64,17 @@ export function RecipeBookApp({ themeElement = document.documentElement, active 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [importing, setImporting] = useState(false)
+  const photoLoadId = useRef(0)
+  function showRecipes(result: Awaited<ReturnType<typeof loadRecipes>>) {
+    const loadId = ++photoLoadId.current
+    setRecipes(result.recipes)
+    setFavorites(result.favorites)
+    void result.photosReady.then(photos => {
+      if (photoLoadId.current !== loadId) return
+      const urls = new Map(photos.map(photo => [photo.id, photo.url]))
+      setRecipes(current => current.map(recipe => urls.has(recipe.id) ? { ...recipe, photo_url: urls.get(recipe.id) } : recipe))
+    })
+  }
   useEffect(() => {
     if (!active) {
       setSelectedId(null)
@@ -72,21 +83,23 @@ export function RecipeBookApp({ themeElement = document.documentElement, active 
     }
   }, [active])
   useEffect(() => {
+    if (embeddedAccess) return
     void supabase.auth.getSession().then(({ data }) => { setUserId(data.session?.user.id || null); setAuthReady(true) })
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => { setUserId(session?.user.id || null); setAuthReady(true) })
     return () => listener.subscription.unsubscribe()
   }, [])
   useEffect(() => {
-    if (!userId) { setCrew(null); setRecipes([]); setFavorites(new Set()); return }
+    if (!userId) { ++photoLoadId.current; setCrew(null); setRecipes([]); setFavorites(new Set()); return }
     let active = true
     setLoading(true); setError('')
-    loadCrew(userId).then(async nextCrew => ({ nextCrew, result: nextCrew ? await loadRecipes(nextCrew.id, userId) : null }))
-      .then(({ nextCrew, result }) => { if (!active) return; setCrew(nextCrew); setRecipes(result?.recipes || []); setFavorites(result?.favorites || new Set()) })
+    const nextCrew = embeddedAccess?.crew
+    Promise.resolve(nextCrew ?? loadCrew(userId)).then(async resolvedCrew => ({ nextCrew: resolvedCrew, result: resolvedCrew ? await loadRecipes(resolvedCrew.id, userId) : null }))
+      .then(({ nextCrew, result }) => { if (!active) return; setCrew(nextCrew); if (result) showRecipes(result) })
       .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Не удалось открыть книгу рецептов.') })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [userId])
-  async function refresh() { if (!crew || !userId) return; const result = await loadRecipes(crew.id, userId); setRecipes(result.recipes); setFavorites(result.favorites) }
+  async function refresh() { if (!crew || !userId) return; const result = await loadRecipes(crew.id, userId); showRecipes(result) }
   const tags = useMemo(() => [...new Set(recipes.flatMap(recipe => recipe.tags))].sort(), [recipes])
   const visible = useMemo(() => recipes.filter(recipe => (!tag || recipe.tags.includes(tag)) && (!favoritesOnly || favorites.has(recipe.id)) && (!query.trim() || [recipe.title, recipe.description, ...recipe.tags.map(tagLabel), ...recipe.ingredients.map(item => item.name)].some(value => value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())))), [recipes, tag, favoritesOnly, favorites, query])
   const selected = recipes.find(recipe => recipe.id === selectedId)
@@ -96,7 +109,7 @@ export function RecipeBookApp({ themeElement = document.documentElement, active 
   async function remove(recipe: Recipe) { if (!window.confirm(`Удалить «${recipe.title}»?`)) return; try { await deleteRecipe(recipe); setSelectedId(null); await refresh() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Не удалось удалить рецепт.') } }
   async function photo(recipe: Recipe, file?: File) { if (!file) return; if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) { setError('Нужно фото JPG, PNG или WebP до 10 МБ.'); return } try { await uploadPhoto(recipe, file); await refresh() } catch (cause) { setError(cause instanceof Error ? cause.message : 'Не удалось загрузить фото.') } }
   return <div className="site"><header><div className="header-inner"><a href={sideQuestUrl} className="brand">← Side Quest</a><span>NOŪRA / КНИГА РЕЦЕПТОВ</span><div className="actions"><button className="theme-button" onClick={() => { const next = themeElement.dataset.theme === 'light' ? 'dark' : 'light'; themeElement.dataset.theme = next; localStorage.setItem('recipe-book-theme', next) }} aria-label="Переключить тему">◐</button><a href={sideQuestUrl}>К команде</a></div></div></header><main>
-    {!authReady || !userId ? <section className="gate panel"><UtensilsCrossed size={40}/><h1>Книга рецептов</h1><p>Войди в Side Quest, чтобы открыть рецепты своей команды.</p><a className="primary" href={sideQuestUrl}>Открыть Side Quest</a></section> : loading ? <p role="status">Загружаем рецепты…</p> : !crew ? <section className="gate panel"><h1>Книга рецептов</h1><p>{error || 'Присоединись к команде в Side Quest.'}</p><a className="primary" href={sideQuestUrl}>Открыть Side Quest</a></section> : <>
+    {!authReady ? <p role="status">Открываем книгу рецептов…</p> : !userId ? <section className="gate panel"><UtensilsCrossed size={40}/><h1>Книга рецептов</h1><p>Войди в Side Quest, чтобы открыть рецепты своей команды.</p><a className="primary" href={sideQuestUrl}>Открыть Side Quest</a></section> : loading ? <p role="status">Загружаем рецепты…</p> : !crew ? <section className="gate panel"><h1>Книга рецептов</h1><p>{error || 'Присоединись к команде в Side Quest.'}</p><a className="primary" href={sideQuestUrl}>Открыть Side Quest</a></section> : <>
     {error && <p className="error" role="alert">{error} <button className="subtle" onClick={() => setError('')}>Закрыть</button></p>}
     {importing ? <RecipeImporter crewId={crew.id} userId={userId} onCancel={() => setImporting(false)} onComplete={async () => { await refresh(); setImporting(false) }} /> : editing ? <RecipeEditor key={editing} recipe={editRecipe} onCancel={() => setEditing(null)} onSave={save} /> : selected ? <article className="detail"><button className="back subtle" onClick={() => setSelectedId(null)}><ArrowLeft size={17}/> Все рецепты</button>{selected.photo_url ? <img className="hero" src={selected.photo_url} alt=""/> : null}<div className="detail-body"><div className="row between"><div><div className="chips">{selected.tags.map(label => <span className="chip" key={label}>{tagLabel(label)}</span>)}</div><h1>{selected.title}</h1>{selected.description && <p className="muted">{selected.description}</p>}</div><button className="icon-button" aria-label="В избранное" onClick={() => void toggleFavorite(selected)}><Heart fill={favorites.has(selected.id) ? 'currentColor' : 'none'}/></button></div><div className="meta"><span>Добавлено: {selected.author_name || 'Автор неизвестен'}</span><span><Users size={16}/> {selected.servings} порц.</span>{selected.preparation_minutes && <span><Clock3 size={16}/> {selected.preparation_minutes} мин</span>}</div><div className="actions"><button className="subtle" onClick={() => setEditing(selected.id)}><Pencil size={16}/> Редактировать</button><button className="subtle danger" onClick={() => void remove(selected)}><Trash2 size={16}/> Удалить</button><label className="subtle upload"><Upload size={16}/> Фото<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => void photo(selected, event.target.files?.[0])}/></label></div>{selected.calories !== null && <section className="nutrition panel"><h2>Пищевая ценность на порцию</h2><p className="muted">{selected.nutrition_source === 'estimated' ? 'Приблизительно' : 'По ингредиентам'}</p><div className="nutrition-grid">{([['calories','Ккал'],['protein_grams','Белки'],['fat_grams','Жиры'],['carbohydrate_grams','Углеводы'],['fiber_grams','Клетчатка']] as const).map(([key,label]) => <div key={key}><small>{label}</small><strong>{selected[key] === null ? '—' : number(selected[key]! / selected.servings)}{key === 'calories' ? '' : ' г'}</strong></div>)}</div></section>}<div className="detail-grid"><section><h2>Ингредиенты</h2><ul className="ingredients">{selected.ingredients.map((item: Ingredient) => <li key={item.id ?? item.position}><span>{item.name}</span><span>{number(item.quantity)} {unitLabel(item.unit)}</span></li>)}</ul></section><section><h2>Приготовление</h2><ol className="steps">{selected.steps.map((item, index) => <li key={item.id ?? index}><span>{index + 1}</span>{item.instruction}</li>)}</ol></section></div></div></article> : <><div className="page-title"><div><small>ДОМАШНЯЯ КОЛЛЕКЦИЯ · {crew.name}</small><h1>Книга рецептов</h1><p>Любимые блюда вашей команды в одном месте.</p></div><div className="actions"><button className="subtle" onClick={() => setImporting(true)}>Импорт из JSON</button><button className="primary" onClick={() => setEditing('new')}><Plus size={18}/> Добавить рецепт</button></div></div><label className="search"><Search size={19}/><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Поиск по рецептам, ингредиентам и меткам…" /></label><div className="filters"><button className={favoritesOnly ? 'chip active' : 'chip'} onClick={() => setFavoritesOnly(!favoritesOnly)}>♡ Избранное</button><button className={!tag ? 'chip active' : 'chip'} onClick={() => setTag('')}>Все</button>{tags.map(label => <button key={label} className={tag === label ? 'chip active' : 'chip'} onClick={() => setTag(tag === label ? '' : label)}>{tagLabel(label)}</button>)}</div>{visible.length ? <div className="cards">{visible.map(recipe => <article className="card" key={recipe.id}><button className="card-link" onClick={() => setSelectedId(recipe.id)} aria-label={`Открыть рецепт ${recipe.title}`}></button><div className="card-image">{recipe.photo_url ? <img src={recipe.photo_url} alt="" loading="lazy"/> : <UtensilsCrossed size={38}/>}<button className="favorite icon-button" aria-label={favorites.has(recipe.id) ? 'Убрать из избранного' : 'В избранное'} onClick={() => void toggleFavorite(recipe)}><Heart size={18} fill={favorites.has(recipe.id) ? 'currentColor' : 'none'}/></button></div><div className="card-body"><div className="chips">{recipe.tags.slice(0,2).map(label => <span className="chip" key={label}>{tagLabel(label)}</span>)}</div><h2>{recipe.title}</h2><p>{recipe.description}</p><small>Добавлено: {recipe.author_name || 'Автор неизвестен'}</small><div className="card-meta"><span><Users size={14}/> {recipe.servings}</span>{recipe.preparation_minutes && <span><Clock3 size={14}/> {recipe.preparation_minutes} мин</span>}{recipe.calories !== null && <span>{number(recipe.calories / recipe.servings)} ккал</span>}</div>{recipe.protein_grams !== null && <div className="macros"><span><strong>{number(recipe.protein_grams / recipe.servings)} г</strong>Белки</span><span><strong>{number((recipe.carbohydrate_grams || 0) / recipe.servings)} г</strong>Углеводы</span><span><strong>{number((recipe.fat_grams || 0) / recipe.servings)} г</strong>Жиры</span></div>}</div></article>)}</div> : <div className="empty panel"><h2>Рецепты не найдены</h2><p>Попробуй другой запрос или метку.</p></div>}</>}
     </>}

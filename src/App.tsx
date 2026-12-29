@@ -79,9 +79,12 @@ import { AppearanceSetting, categoryTone } from './appearance'
 import { Wordmark } from './Wordmark'
 import { SettingToggle } from './SettingToggle'
 
-const RecipeBookEmbedded = lazy(() => import('./RecipeBookEmbedded'))
-const CartEmbedded = lazy(() => import('./CartEmbedded'))
-const SuppliesEmbedded = lazy(() => import('./SuppliesEmbedded'))
+const loadRecipeBook = () => import('./RecipeBookEmbedded')
+const loadCart = () => import('./CartEmbedded')
+const loadSupplies = () => import('./SuppliesEmbedded')
+const RecipeBookEmbedded = lazy(loadRecipeBook)
+const CartEmbedded = lazy(loadCart)
+const SuppliesEmbedded = lazy(loadSupplies)
 
 const stamp = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 const dateLabel = (d: string, locale: string) =>
@@ -1470,7 +1473,10 @@ export function App(
             {t(n.label)}
           </NavLink>
         ))}
-        <button type="button" className={homeAppsOpen ? 'active' : ''} onClick={() => setHomeAppsOpen(!homeAppsOpen)} aria-expanded={homeAppsOpen}>
+        <button type="button" className={homeAppsOpen ? 'active' : ''} onClick={() => {
+          if (!homeAppsOpen) void Promise.allSettled(live ? [loadCart(), loadSupplies(), loadRecipeBook()] : [loadCart()])
+          setHomeAppsOpen(!homeAppsOpen)
+        }} aria-expanded={homeAppsOpen}>
           <span><UtensilsCrossed size={19} aria-hidden="true" /></span>
           {t('Home apps')}
         </button>
@@ -1489,7 +1495,7 @@ export function App(
         <div className="home-app-content">
           {visitedHomeApps.map(app => <div key={app} className={'home-app-pane' + (app === activeHomeApp ? ' active' : '')}>
             <Suspense fallback={<p role="status">{t(app === 'cart' ? 'Shopping list' : app === 'supplies' ? 'Supplies' : 'Recipe book')}…</p>}>
-              {app === 'cart' ? <CartEmbedded onBack={() => setHomeApp(null)} /> : app === 'supplies' ? <SuppliesEmbedded onBack={() => setHomeApp(null)} /> : <RecipeBookEmbedded active={app === activeHomeApp} />}
+              {app === 'cart' ? <CartEmbedded onBack={() => setHomeApp(null)} /> : app === 'supplies' ? <SuppliesEmbedded onBack={() => setHomeApp(null)} access={live ? { userId: game.player, crew: live.crew } : undefined} /> : <RecipeBookEmbedded active={app === activeHomeApp} access={live ? { userId: game.player, crew: live.crew } : undefined} />}
             </Suspense>
           </div>)}
         </div>

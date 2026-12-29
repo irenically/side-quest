@@ -20,14 +20,19 @@ export function SideQuestHousehold({ client, sideQuestUrl, onBack }: { client: S
 
   useEffect(() => {
     let current = 0;
+    let activeUser: string | null = null;
     let disposed = false;
     const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
       if (event === "TOKEN_REFRESHED") return;
-      const request = ++current;
       if (!session) {
+        activeUser = null;
+        ++current;
         setState({ status: "signed-out" });
         return;
       }
+      if (session.user.id === activeUser) return;
+      activeUser = session.user.id;
+      const request = ++current;
       setState({ status: "loading" });
       // Run outside the auth callback so the query can acquire the auth lock.
       void Promise.resolve().then(async () => {

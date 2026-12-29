@@ -29,7 +29,7 @@ function dateLabel(item: Item) {
   return `${prefix} ${new Intl.DateTimeFormat('lt-LT', { day: 'numeric', month: 'numeric', year: 'numeric' }).format(new Date(`${item.date}T00:00:00`))}`
 }
 
-export function App({ onBack }: { onBack?: () => void } = {}) {
+export function App({ onBack, embeddedAccess }: { onBack?: () => void; embeddedAccess?: { userId: string; crew: Crew } } = {}) {
   const [items, setItems] = useState<Item[]>([])
   const [known, setKnown] = useState<Record<string, string>>({})
   const [place, setPlace] = useState<Place | 'all'>('all')
@@ -48,9 +48,9 @@ export function App({ onBack }: { onBack?: () => void } = {}) {
   const [lookup, setLookup] = useState<'idle' | 'loading' | 'found' | 'missing' | 'error'>('idle')
   const [scanError, setScanError] = useState('')
   const [scanning, setScanning] = useState(false)
-  const [userId, setUserId] = useState<string | null>(null)
-  const [crew, setCrew] = useState<Crew | null>(null)
-  const [authReady, setAuthReady] = useState(false)
+  const [userId, setUserId] = useState<string | null>(embeddedAccess?.userId ?? null)
+  const [crew, setCrew] = useState<Crew | null>(embeddedAccess?.crew ?? null)
+  const [authReady, setAuthReady] = useState(!!embeddedAccess)
   const [cloudLoaded, setCloudLoaded] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [cloudError, setCloudError] = useState('')
@@ -66,6 +66,7 @@ export function App({ onBack }: { onBack?: () => void } = {}) {
   const scanGenerationRef = useRef(0)
 
   useEffect(() => {
+    if (embeddedAccess) return
     supabase.auth.getSession().then(({ data }) => {
       lastUserIdRef.current = data.session?.user.id || null
       setUserId(data.session?.user.id || null)
@@ -88,7 +89,7 @@ export function App({ onBack }: { onBack?: () => void } = {}) {
     let active = true
     setCloudLoaded(false)
     setSyncing(true); setCloudError('')
-    loadCrew(userId).then(async crew => {
+    Promise.resolve(embeddedAccess?.crew ?? loadCrew(userId)).then(async crew => {
       const result = crew ? await loadCloudInventory(userId, crew.id) : { items: [], known: {} }
       return { crew, result }
     }).then(({ crew, result }) => {
@@ -107,6 +108,7 @@ export function App({ onBack }: { onBack?: () => void } = {}) {
       const crew = await loadCrew(userId)
       const result = crew ? await loadCloudInventory(userId, crew.id) : { items: [], known: {} }
       setCrew(crew); setItems(result.items); setKnown(result.known)
+      setCloudLoaded(true)
     } catch (error) { setCloudError(error instanceof Error ? error.message : 'Не удалось обновить список.') }
     finally { setSyncing(false) }
   }
@@ -249,13 +251,13 @@ export function App({ onBack }: { onBack?: () => void } = {}) {
 
   if (!cloudLoaded || !crew) return <div className="app-shell">
     <header className="site-header"><div className="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div><div className="brand">пока<br/>свежее<span>.</span></div></header>
-    <main><Paper className="auth-gate" elevation={0}><Typography variant="h3" component="h1">Запасы команды</Typography><Typography color="text.secondary" sx={{ my: 3 }}>{cloudError || (cloudLoaded ? 'Присоединись к команде в Side Quest, чтобы вести общие запасы.' : 'Загружаем запасы команды…')}</Typography><Button variant="contained" href={onBack ? undefined : sideQuestUrl} onClick={onBack}>Открыть Side Quest</Button></Paper></main>
+    <main><Paper className="auth-gate" elevation={0}><Typography variant="h3" component="h1">Запасы команды</Typography><Typography color="text.secondary" sx={{ my: 3 }}>{cloudError || (cloudLoaded ? 'Присоединись к команде в Side Quest, чтобы вести общие запасы.' : 'Загружаем запасы команды…')}</Typography>{cloudError && <Button variant="contained" onClick={() => void refreshCrew()}>Повторить</Button>}<Button variant="contained" href={onBack ? undefined : sideQuestUrl} onClick={onBack}>Открыть Side Quest</Button></Paper></main>
   </div>
 
   return <div className="app-shell">
     <header className="site-header"><div className="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div><div className="brand">пока<br/>свежее<span>.</span></div><IconButton ref={profileAnchorRef} onClick={() => setProfileOpen(true)} aria-label="Команда Side Quest" aria-expanded={profileOpen} title="Команда Side Quest" sx={{ ml: 'auto', width: 44, height: 44, color: '#315b45', border: '1px solid #b9cabb' }}><UserRound size={22} /></IconButton></header>
     <main>
-      {cloudError && <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => window.location.reload()}>Повторить</Button>}>Ошибка синхронизации: {cloudError}</Alert>}
+      {cloudError && <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => void refreshCrew()}>Повторить</Button>}>Ошибка синхронизации: {cloudError}</Alert>}
       {syncing && <Alert severity="info" sx={{ mb: 2 }} role="status">Загружаем запасы из облака…</Alert>}
       <Paper className="overview" elevation={0}><Box><Typography variant="h2" component="h1">Что у нас<br/><em>в запасе?</em></Typography><Typography>{items.length === 0 ? 'Добавь первый продукт — и мы поможем вспомнить о нём вовремя.' : urgentCount ? `${urgentCount} ${urgentCount === 1 ? 'продукт ждёт' : 'продукта ждут'} внимания в ближайшие дни.` : 'Всё спокойно. Продукты под присмотром.'}</Typography></Box><div className="overview-illustration" aria-hidden="true"><div className="shelf shelf-one"><i></i><i></i><i></i></div><div className="shelf shelf-two"><i></i><i></i></div><div className="shelf shelf-three"><i></i><i></i><i></i></div></div></Paper>
       <section className="inventory" aria-label="Запасы"><Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}><Box><Typography variant="h5" component="h2" fontWeight={800}>{place === 'medicine' ? 'Аптечка' : 'Запасы команды'}</Typography><Typography variant="body2" color="text.secondary">{place === 'medicine' ? items.filter(item => item.place === 'medicine').length : items.length} в запасе</Typography></Box><Button variant="contained" onClick={openNew} disabled={syncing}>＋ Добавить</Button></Stack>

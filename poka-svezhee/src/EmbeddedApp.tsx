@@ -3,7 +3,7 @@ import { ThemeProvider, createTheme } from '@mui/material/styles'
 import { App } from './App'
 import { theme } from './theme'
 
-export function EmbeddedSuppliesApp({ portalContainer, onBack }: { portalContainer: HTMLElement; onBack: () => void }) {
+export function EmbeddedSuppliesApp({ portalContainer, onBack, access }: { portalContainer: HTMLElement; onBack: () => void; access?: { userId: string; crew: { id: string; name: string } } }) {
   const activeTheme = useMemo(() => createTheme(theme, {
     components: {
       MuiDialog: { defaultProps: { container: portalContainer } },
@@ -12,5 +12,5 @@ export function EmbeddedSuppliesApp({ portalContainer, onBack }: { portalContain
     },
   }), [portalContainer])
 
-  return <ThemeProvider theme={activeTheme}><App onBack={onBack} /></ThemeProvider>
+  return <ThemeProvider theme={activeTheme}><App onBack={onBack} embeddedAccess={access} /></ThemeProvider>
 }
