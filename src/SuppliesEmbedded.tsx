@@ -4,7 +4,7 @@ import suppliesCss from '../poka-svezhee/src/style.css?raw'
 
 const scopedCss = suppliesCss
   .replaceAll(':root', ':host')
-  .replace(/\bbody\s*\{/g, ':host {')
+  .replace(/(^|[},])\s*body(?=\s*\{)/gm, '$1:host')
   + '\n:host { display: block; min-height: 100%; }'
 
 export default function SuppliesEmbedded({ onBack }: { onBack: () => void }) {

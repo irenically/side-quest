@@ -1489,7 +1489,7 @@ export function App(
         <div className="home-app-content">
           {visitedHomeApps.map(app => <div key={app} className={'home-app-pane' + (app === activeHomeApp ? ' active' : '')}>
             <Suspense fallback={<p role="status">{t(app === 'cart' ? 'Shopping list' : app === 'supplies' ? 'Supplies' : 'Recipe book')}…</p>}>
-              {app === 'cart' ? <CartEmbedded onBack={() => setHomeApp(null)} /> : app === 'supplies' ? <SuppliesEmbedded onBack={() => setHomeApp(null)} /> : <RecipeBookEmbedded />}
+              {app === 'cart' ? <CartEmbedded onBack={() => setHomeApp(null)} /> : app === 'supplies' ? <SuppliesEmbedded onBack={() => setHomeApp(null)} /> : <RecipeBookEmbedded active={app === activeHomeApp} />}
             </Suspense>
           </div>)}
         </div>

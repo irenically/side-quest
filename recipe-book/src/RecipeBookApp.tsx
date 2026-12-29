@@ -50,7 +50,7 @@ function RecipeEditor({ recipe, onCancel, onSave }: { recipe?: Recipe; onCancel:
   </form>
 }
 
-export function RecipeBookApp({ themeElement = document.documentElement }: { themeElement?: HTMLElement }) {
+export function RecipeBookApp({ themeElement = document.documentElement, active = true }: { themeElement?: HTMLElement; active?: boolean }) {
   const [userId, setUserId] = useState<string | null>(null)
   const [authReady, setAuthReady] = useState(false)
   const [crew, setCrew] = useState<{ id: string; name: string } | null>(null)
@@ -64,6 +64,13 @@ export function RecipeBookApp({ themeElement = document.documentElement }: { the
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [importing, setImporting] = useState(false)
+  useEffect(() => {
+    if (!active) {
+      setSelectedId(null)
+      setEditing(null)
+      setImporting(false)
+    }
+  }, [active])
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => { setUserId(data.session?.user.id || null); setAuthReady(true) })
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => { setUserId(session?.user.id || null); setAuthReady(true) })

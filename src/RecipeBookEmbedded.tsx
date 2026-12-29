@@ -7,10 +7,10 @@ const scopedCss = recipeCss
   .replaceAll(":root[data-theme='light']", ":host([data-theme='light'])")
   .replaceAll(":root:not([data-theme='light'])", ":host(:not([data-theme='light']))")
   .replaceAll(':root', ':host')
-  .replace(/\bbody\s*\{/g, ':host {')
+  .replace(/(^|[},])\s*body(?=\s*\{)/gm, '$1:host')
   + '\n:host .site > header { display: none; }'
 
-export default function RecipeBookEmbedded() {
+export default function RecipeBookEmbedded({ active }: { active: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const [shadow, setShadow] = useState<ShadowRoot | null>(null)
 
@@ -35,6 +35,6 @@ export default function RecipeBookEmbedded() {
   }, [])
 
   return <div ref={hostRef} className="recipe-book-shadow">
-    {shadow && hostRef.current && createPortal(<RecipeBookApp themeElement={hostRef.current} />, shadow)}
+    {shadow && hostRef.current && createPortal(<RecipeBookApp themeElement={hostRef.current} active={active} />, shadow)}
   </div>
 }

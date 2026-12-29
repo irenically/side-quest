@@ -6,8 +6,8 @@ const assetBase = import.meta.env.BASE_URL + 'fellowship-of-the-cart/assets/'
 const scopedCss = cartCss
   .replaceAll(':root', ':host')
   .replaceAll('body::before', ':host::before')
-  .replace(/\bhtml\s*\{/g, ':host {')
-  .replace(/\bbody\s*\{/g, ':host {')
+  .replace(/(^|[},])\s*html(?=\s*\{)/gm, '$1:host')
+  .replace(/(^|[},])\s*body(?=\s*\{)/gm, '$1:host')
   .replaceAll('#root', '.embedded-root')
   .replaceAll('url("/assets/', `url("${assetBase}`)
   + '\n:host { display: block; min-height: 100%; }'
